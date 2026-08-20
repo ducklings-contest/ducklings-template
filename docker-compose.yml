@@ -1,0 +1,51 @@
+services:
+  mariadb:
+    image: docker.io/mariadb
+    environment:
+      MYSQL_ROOT_PASSWORD: domjudge
+      MYSQL_USER: domjudge
+      MYSQL_PASSWORD: domjudge
+      MYSQL_DATABASE: domjudge
+    command: --max-connections=1000 --max-allowed-packet=512M --innodb_snapshot_isolation=OFF
+    volumes:
+      - mariadb_data:/var/lib/mysql
+
+  fix-webapp-var-perms:
+    image: busybox
+    command: chown -R 1000:1000 /target
+    volumes:
+      - domjudge_webapp_var:/target
+
+  domjudge:
+    image: docker.io/domjudge/domjudge-contributor
+    build:
+      context: .
+      dockerfile: Dockerfile.judgehost
+    hostname: domjudge-contributor
+    depends_on:
+      mariadb:
+        condition: service_started
+      fix-webapp-var-perms:
+        condition: service_completed_successfully
+    ports:
+      - "12345:80"
+    privileged: true
+    cgroup: host
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup
+      - .:${PWD}:cached
+      - domjudge_chroot:/chroot
+      - domjudge_webapp_var:${PWD}/webapp/var
+    environment:
+      MYSQL_HOST: mariadb
+      MYSQL_USER: domjudge
+      MYSQL_DATABASE: domjudge
+      MYSQL_PASSWORD: domjudge
+      MYSQL_ROOT_PASSWORD: domjudge
+      PROJECT_DIR: ${PWD}
+    working_dir: ${PWD}
+
+volumes:
+  mariadb_data:
+  domjudge_chroot:
+  domjudge_webapp_var:

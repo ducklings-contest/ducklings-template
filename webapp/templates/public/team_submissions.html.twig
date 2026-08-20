@@ -1,0 +1,31 @@
+{% extends base_template|default("public/base.html.twig") %}
+
+{% block title %}
+    {% if team is not empty %}Submissions for team {{ team.effectiveName }} on problem {{ problem.problem.name }} - {% endif %}{{ parent() }}
+{% endblock %}
+
+{% block content %}
+    <div class="dl-page-header">
+        <h1>Submissions for team {{ team.effectiveName }} on problem {{ problem | problemBadge }} {{ problem.problem.name }}</h1>
+    </div>
+
+    <div
+        class="dl-panel"
+        data-team-id="{{ team.externalid }}"
+        data-problem-id="{{ problem.externalId }}"
+        data-submissions-url="{{ path(submissions_data_route|default('public_submissions_data_cell'), {teamId: team.externalid, problemId: problem.externalId}) }}">
+        <div class="spinner-border" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+        {% include 'public/partials/submission_list_template.html.twig' %}
+    </div>
+{% endblock %}
+
+{% block extrafooter %}
+    <script>
+        $(function() {
+            const submissionsDiv = document.querySelector('[data-submissions-url]');
+            loadSubmissions(submissionsDiv, $(submissionsDiv));
+        });
+    </script>
+{% endblock %}

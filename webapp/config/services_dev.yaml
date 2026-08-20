@@ -1,0 +1,9 @@
+parameters:
+    min_password_length: 1
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    Symfony\Component\HttpKernel\Profiler\Profiler: '@profiler'

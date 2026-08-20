@@ -1,0 +1,19 @@
+{% extends "jury/base.html.twig" %}
+{% import "jury/jury_macros.twig" as macros %}
+
+{% block title %}Add affiliation - {{ parent() }}{% endblock %}
+
+{% block extrahead %}
+    {{ parent() }}
+    {{ macros.select2_extrahead() }}
+{% endblock %}
+
+{% block content %}
+
+    <div class="contest-form">
+        <h1>Add affiliation</h1>
+
+        {% include 'jury/partials/team_affiliation_form.html.twig' %}
+    </div>
+
+{% endblock %}

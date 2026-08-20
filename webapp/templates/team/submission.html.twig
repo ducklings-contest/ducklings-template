@@ -1,0 +1,13 @@
+{% extends 'team/base.html.twig' %}
+
+{# @var judgingRun \App\Entity\JudgingRun #}
+
+{% block title %}Submission details - {{ parent() }}{% endblock %}
+
+{% block content %}
+    <div class="dl-page-header text-center">
+        <h1><i class="fas fa-file-code"></i> Submission details</h1>
+    </div>
+
+    {% include 'team/partials/submission.html.twig' %}
+{% endblock %}

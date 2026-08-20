@@ -1,0 +1,24 @@
+{% if enable_ranking %}
+    {% if scoringScoreboard %}
+        {% set totalPoints = "%.2f" | format(score.score) %}
+    {% else %}
+        {% set totalPoints = "%04d" | format(score.numPoints) %}
+    {% endif %}
+
+    {% if isMobile %}
+        {# Mobile: combined cell with rowspan #}
+        <td class="scorenc" rowspan="2" {% if scoringScoreboard %}title="Full score: {{ score.score }}"{% endif %}>
+            {{ totalPoints }}
+        </td>
+    {% else %}
+        {# Desktop #}
+        <td class="scorenc" {% if scoringScoreboard %}title="Full score: {{ score.score }}"{% endif %}>{{ totalPoints }}</td>
+        {% if not scoringScoreboard %}
+            {% set totalTime = score.totalTime %}
+            {% if scoreInSeconds %}
+                {% set totalTime = totalTime | printTimeRelative %}
+            {% endif %}
+            <td class="scorett">{{ totalTime }}</td>
+        {% endif %}
+    {% endif %}
+{% endif %}

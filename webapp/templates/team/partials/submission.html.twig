@@ -1,0 +1,168 @@
+{% if judging is empty or (not showTooLateResult and judging.submission.submittime >= current_team_contest.endtime) or (verificationRequired and not judging.verified) %}
+    <div class="alert alert-danger">Submission not found for this team or not judged yet.</div>
+{% else %}
+    <div class="container dl-submission-detail">
+        {% if not judging.valid %}
+            <div class="alert alert-warning">This submission is being ignored. It is not used in determining your
+                score.
+            </div>
+        {% endif %}
+
+        <div class="dl-meta-row">
+            <div class="dl-meta-chip">
+                <span class="dl-meta-label">Problem</span>
+                <span class="dl-meta-value">
+                    <span class="probid">{{ judging.submission.contestProblem.shortname }}</span> - {{ judging.submission.contestProblem.problem.name }}
+                </span>
+            </div>
+            <div class="dl-meta-chip">
+                <span class="dl-meta-label">Submitted</span>
+                <span class="dl-meta-value">{{ judging.submission.submittime | printtime(null, current_team_contest) }}</span>
+            </div>
+            <div class="dl-meta-chip">
+                <span class="dl-meta-label">Language</span>
+                <span class="dl-meta-value">{{ judging.submission.language.name }}</span>
+            </div>
+            {% if not showCompile %}
+                <div class="dl-meta-chip">
+                    <span class="dl-meta-label">Compilation</span>
+                    <span class="dl-meta-value">
+                        {% if judging.result == 'compiler-error' %}
+                            <span class="badge text-bg-danger">failed</span>
+                        {% else %}
+                            <span class="badge text-bg-success">successful</span>
+                        {% endif %}
+                    </span>
+                </div>
+            {% endif %}
+        </div>
+
+        {% if judging.result != 'compiler-error' %}
+            <div class="dl-meta-row">
+                <div class="dl-meta-chip">
+                    <span class="dl-meta-label">Result</span>
+                    <span class="dl-meta-value">{{ judging.result | printResult }}</span>
+                </div>
+                {% if current_team_contest.scoreboardTypeString == 'score' %}
+                    <div class="dl-meta-chip">
+                        <span class="dl-meta-label">Score</span>
+                        <span class="dl-meta-value">
+                            {% if judging.score is not null %}
+                                {{ judging.score | number_format(2, '.', '') }}
+                            {% else %}
+                                {{ '-' }}
+                            {% endif %}
+                        </span>
+                    </div>
+                {% endif %}
+                {% if judging.result == 'correct' and judging.submission.contest.getRuntimeAsScoreTiebreaker() %}
+                    <div class="dl-meta-chip">
+                        <span class="dl-meta-label">Max. Runtime</span>
+                        <span class="dl-meta-value">{{ "%0.3f s" | format(judging.getMaxRuntime()) }}</span>
+                    </div>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        {% if allowDownload %}
+            <div class="mt-3">
+                <a title="Download submission ZIP" aria-label="download submission zip" class="btn btn-primary" href="{{ path('team_submission_download', {'submitId': judging.submission.externalid}) }}">
+                    <i class="fa fa-file-archive"></i> Download submission ZIP
+                </a>
+            </div>
+        {% endif %}
+
+        {% if showCompile %}
+            <hr/>
+            <h6 class="dl-subsection-title text-center">
+                Compilation
+                {% if judging.result == 'compiler-error' %}
+                    <span class="badge text-bg-danger">failed</span>
+                {% else %}
+                    <span class="badge text-bg-success">successful</span>
+                {% endif %}
+                with the following output
+            </h6>
+            {% if judging.outputCompile(true) is not empty %}
+                <pre class="output_text pre-scrollable">{{ judging.outputCompile(true) }}</pre>
+            {% else %}
+                <p class="nodata">There were no compiler errors or warnings.</p>
+            {% endif %}
+        {% endif %}
+
+        {% if showSampleOutput and judging.result != 'compiler-error' %}
+            <hr/>
+            <h4 class="dl-subsection-title text-center">Run(s) on the provided sample data</h4>
+
+            {% if runs is empty %}
+                <p class="nodata">No sample cases available.</p>
+            {% else %}
+                {% for run in runs %}
+                    <h5 id="run-{{ run.0.rank }}" class="dl-subsection-title text-center mt-4">Run {{ run.0.rank }}</h5>
+
+                    {% set judgingRun = run.0.judgingRuns.first %}
+                    {% if judgingRun == null or judgingRun.runresult == null %}
+                        <p class="nodata">Run not finished yet.</p>
+                    {% else %}
+                        <div class="row">
+                            <div class="col-md-{{ size|default(4) }}">
+                                <table class="table table-sm table-striped">
+                                    <tr>
+                                        <th>Description</th>
+                                        <td>{{ run.0.description(true) }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Runtime</th>
+                                        <td>{{ judgingRun.runtime }} sec</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Result</th>
+                                        <td>
+                                            {{ judgingRun.runresult | printResult }}
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </div>
+
+                        {% if judging.submission.problem.interactiveProblem %}
+                            <h6 class="mt-3">Jury/Submission interaction</h6>
+                            {% if run.output_run is empty %}
+                                <p class="nodata">There was no interaction log.</p>
+                            {% else %}
+                                {{ run.output_run | interactiveLog(true) }}
+                            {% endif %}
+                            {% if run.team_message is not empty %}
+                                <h6 class="mt-3">Judge message</h6>
+                                <pre class="output_text">
+{{  run.team_message }}</pre>
+                            {%  endif %}
+                        {% else %}
+                            <h6 class="mt-3">Program output</h6>
+                            {% if run.output_run is not empty %}
+                                <pre class="output_text">
+{{ run.output_run }}</pre>
+                            {% else %}
+                                <p class="nodata">There was no program output.</p>
+                            {% endif %}
+
+                            {% if run.team_message is not empty %}
+                                <h6 class="mt-3">Judge message</h6>
+                                <pre class="output_text">
+{{  run.team_message }}</pre>
+                            {%  endif %}
+
+                            <h6 class="mt-3">Error output (info/debug/errors)</h6>
+                            {% if run.output_error is not empty %}
+                                <pre class="output_text">
+{{ run.output_error }}</pre>
+                            {% else %}
+                                <p class="nodata">There was no stderr output.</p>
+                            {% endif %}
+                        {% endif %}
+                    {% endif %}
+                {% endfor %}
+            {% endif %} {# not runs is empty #}
+        {% endif %} {# showSampleOutput and judging.result != 'compiler-error' #}
+    </div>
+{% endif %} {# not (judging is empty or judging.submission.submittime >= current_team_contest.endtime or (verificationRequired and not judging.verified)) #}

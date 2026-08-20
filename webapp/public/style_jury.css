@@ -1,0 +1,566 @@
+/* ================================================================ */
+/* Ducklings jury overrides — MD3 dark + administrative sarcasm       */
+/* ================================================================ */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    text-align: left;
+}
+
+h1 {
+    font-size: 2em;
+    margin-top: .5rem;
+}
+
+.frozen {
+    font-style: italic;
+}
+
+.teamstatus {
+    text-align: center;
+}
+
+.teamstatus img {
+    vertical-align: middle;
+}
+
+.highlight {
+    background-color: var(--duck-yellow-dim) !important;
+}
+
+.highlight.roweven,
+.highlight.even {
+    background-color: var(--duck-yellow-dim) !important;
+}
+
+.highlight.rowodd,
+.highlight.odd {
+    background-color: rgba(246, 212, 71, 0.06) !important;
+}
+
+.size {
+    text-align: right;
+    font-family: monospace;
+}
+
+.md5 {
+    font-family: monospace;
+}
+
+.testcases td {
+    vertical-align: middle;
+    padding: 3px 5px;
+}
+
+.testcases_prev {
+    font-size: xx-small;
+}
+
+tr.summary td {
+    border-top: 1px solid var(--border-strong);
+}
+
+.testrank {
+    text-align: center;
+}
+
+.testsample {
+    text-align: center;
+    max-width: 200px;
+}
+
+.testdesc {
+    max-width: 400px;
+}
+
+/* set cell padding to 0 and <a> tag to 3 to make all of cell
+   clickable in the jury scoreboard and for all team cells */
+.scoreboard_jury td,
+.scoreboard_jury th {
+    padding: 0;
+}
+
+#submission_layout {
+    width: 100%;
+}
+
+.dj-dashboard {
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+a.collapse {
+    color: var(--text-primary);
+    text-decoration: none;
+}
+
+.judgetime {
+    font-size: smaller;
+    font-style: italic;
+}
+
+.config_input {
+    width: 9em;
+}
+
+.col1 {
+    float: left;
+    width: 30%;
+}
+
+.col2 {
+    float: right;
+    width: 70%;
+}
+
+.nomorecol {
+    clear: left;
+}
+
+.thleft {
+    text-align: left;
+}
+
+.tdcenter {
+    text-align: center;
+}
+
+.tdcenter img {
+    vertical-align: text-top;
+}
+
+.tdright {
+    text-align: right;
+}
+
+.teamstat {
+    text-align: right;
+}
+
+div.submissions-filter>p {
+    position: relative;
+}
+
+div.submissions-filter>p>span {
+    position: absolute;
+    top: 3px;
+}
+
+div.submissions-filter ul.token-input-list {
+    display: inline-block;
+    position: relative;
+    left: 100px;
+}
+
+.tc_box_small {
+    text-align: center;
+    font-size: 65%;
+    width: 1.0em;
+    display: inline-block;
+    padding: 1px;
+    margin: 1px;
+    color: black;
+}
+
+.tc_list_small {
+    max-width: 500px;
+}
+
+.data-table td.testcase-results {
+    white-space: normal;
+    min-width: 400px;
+    width: 100%;
+}
+
+.has_tooltip {
+    text-decoration: dotted underline;
+    text-underline-offset: 2px;
+}
+
+div.submission-summary>span {
+    margin-right: 10px;
+}
+
+/* fixes for bootstrap-toggle and bootstrap4 */
+.toggle-off {
+    box-shadow: inset 0 3px 5px rgba(0, 0, 0, .125);
+}
+
+.toggle.off {
+    border-color: rgba(0, 0, 0, .25);
+}
+
+.toggle-handle {
+    background-color: white;
+    border: thin rgba(0, 0, 0, .25) solid;
+}
+
+.listtoggles {
+    width: 6em;
+}
+
+.table td.thick-border {
+    border-top: 1px solid var(--border-strong);
+}
+
+.importexport h2 {
+    margin-top: 1rem;
+}
+
+.importexport div.tile {
+    background-color: var(--surface-2);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 1rem;
+    margin: .5rem;
+    height: 95%;
+}
+
+.importexport div.tile h3 {
+    font-size: 22px;
+}
+
+/* Contest form styles */
+.contest-form-section-header td {
+    background-color: var(--surface-3) !important;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    padding: 0.5rem 0.3rem !important;
+    border-bottom: 2px solid var(--border-strong);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.contest-form-section-header td i {
+    color: var(--text-muted);
+    width: 1.25em;
+    text-align: center;
+}
+
+.contest-fields-table th {
+    vertical-align: top;
+    padding-top: 0.6rem;
+    white-space: nowrap;
+    width: 1%;
+}
+
+.contest-fields-table td {
+    padding-right: 0 !important;
+}
+
+.contest-fields-table td .form-control,
+.contest-fields-table td .form-select {
+    width: 100%;
+}
+
+.contest-fields-table td .input-group .form-control {
+    width: auto;
+}
+
+.contest-fields-table td .form-text {
+    font-size: 0.8rem;
+    margin-top: 0.15rem;
+}
+
+.contest-fields-table td .form-check>.toggle[data-toggle="toggle"] {
+    margin-left: -1.5em;
+}
+
+.contest-form .page-header-bar {
+    background: var(--surface-2);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.contest-form .page-header-bar h1 {
+    margin: 0;
+    font-size: 1.5rem;
+}
+
+.clr-field {
+    display: block !important;
+}
+
+.clr-picker .clr-alpha {
+    display: none;
+}
+
+.inline-verify-form p {
+    margin-bottom: 0;
+}
+
+.table-3-striped tbody tr:nth-of-type(6n+1),
+.table-3-striped tbody tr:nth-of-type(6n+2),
+.table-3-striped tbody tr:nth-of-type(6n+3) {
+    background-color: rgba(255, 255, 255, .03);
+}
+
+.button-row {
+    margin-bottom: 1rem;
+}
+
+table.submissions-table {
+    width: auto;
+}
+
+.submissions-table tbody td {
+    vertical-align: middle;
+}
+
+.execid {
+    font-family: monospace;
+}
+
+.timebutton {
+    min-width: 9em;
+}
+
+.diff-title {
+    display: none;
+}
+
+/* Scoring hierarchy styles */
+.scoring-group {
+    border-left: 2px solid var(--border-strong);
+    padding-left: 0.75rem;
+}
+
+.scoring-group-indent {
+    margin-left: 0.75rem;
+}
+
+.scoring-group-root {
+    margin-left: 0;
+}
+
+.scoring-group-header {
+    font-size: 1rem;
+}
+
+.scoring-group-root>.scoring-group-header {
+    font-size: 1.1rem;
+}
+
+.scoring-agg-pill {
+    font-size: 0.7rem;
+}
+
+.scoring-agg-sum {
+    background-color: rgba(46, 213, 115, 0.15) !important;
+    color: var(--based-green) !important;
+    border: 1px solid rgba(46, 213, 115, 0.2) !important;
+}
+
+.scoring-agg-avg {
+    background-color: rgba(168, 85, 247, 0.12) !important;
+    color: var(--sus-purple) !important;
+    border: 1px solid rgba(168, 85, 247, 0.15) !important;
+}
+
+.scoring-agg-min {
+    background-color: rgba(255, 165, 2, 0.12) !important;
+    color: var(--sheesh-orange) !important;
+    border: 1px solid rgba(255, 165, 2, 0.15) !important;
+}
+
+.scoring-agg-max {
+    background-color: rgba(246, 212, 71, 0.1) !important;
+    color: var(--duck-yellow) !important;
+    border: 1px solid rgba(246, 212, 71, 0.15) !important;
+}
+
+.scoring-accept-badge {
+    background-color: rgba(46, 213, 115, 0.1) !important;
+    color: var(--based-green) !important;
+    border: 1px solid rgba(46, 213, 115, 0.15) !important;
+    font-size: 0.7rem;
+}
+
+.scoring-accept-pill {
+    font-size: 0.7rem;
+}
+
+.scoring-info {
+    font-size: 0.85rem;
+}
+
+.scoring-equation {
+    font-weight: normal;
+}
+
+.scoring-testcase-list {
+    font-size: 0.8rem;
+}
+
+.scoring-testcase-icon {
+    font-size: 0.7rem;
+}
+
+.scoring-testcase-name {
+    font-family: monospace;
+}
+
+.scoring-testcase-result {
+    text-align: left;
+    background: none;
+}
+
+.scoring-testcase-score {
+    font-weight: bold;
+}
+
+/* Score changes heatmap styles */
+#score-heatmap {
+    width: 100%;
+    min-height: 420px;
+    position: relative;
+}
+
+.heatmap-tooltip {
+    position: absolute;
+    visibility: hidden;
+    background: var(--surface-3);
+    color: var(--text-primary);
+    padding: 8px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    pointer-events: none;
+    z-index: 1000;
+    border: 1px solid var(--border-subtle);
+}
+
+#score-changes-table thead th.sortable {
+    cursor: pointer;
+    user-select: none;
+}
+
+#score-changes-table thead th.sortable:hover {
+    background-color: var(--surface-3);
+}
+
+#score-changes-table thead th.sorted-asc::after {
+    content: ' \25B2';
+    font-size: 0.7em;
+}
+
+#score-changes-table thead th.sorted-desc::after {
+    content: ' \25BC';
+    font-size: 0.7em;
+}
+
+#score-changes-table .score-value {
+    font-family: monospace;
+}
+
+#delta-threshold {
+    width: 200px;
+    display: inline-block;
+    vertical-align: middle;
+}
+
+/* Grouped table expand/collapse styles */
+.data-table .group-toggle-column,
+.data-table .group-toggle-cell {
+    width: 2rem;
+    min-width: 2rem;
+    max-width: 2rem;
+    padding: 0;
+    text-align: center;
+}
+
+/* Right-align the ID column in rejudgings table */
+#rejudgings-table td:nth-child(2),
+#rejudgings-table th:nth-child(2) {
+    text-align: right;
+}
+
+.group-toggle {
+    cursor: pointer;
+    display: inline-block;
+    user-select: none;
+}
+
+.group-toggle:hover {
+    color: var(--duck-yellow) !important;
+}
+
+.group-chevron {
+    font-size: 0.75rem;
+    width: 1em;
+    display: inline-block;
+    text-align: center;
+}
+
+.data-table .table-row-child td,
+.data-table .table-row-child a {
+    color: var(--text-muted);
+}
+
+.data-table .table-row-child .group-toggle-cell {
+    border-left: 3px solid var(--duck-yellow);
+}
+
+/* ================================================================ */
+/* Ducklings-specific overrides for jury tables                     */
+/* ================================================================ */
+
+/* Timeline styles (kept as-is, already dark-compatible) */
+#judgehost-timeline {
+    height: 400px;
+    width: 100%;
+}
+
+#judgehost-timeline svg {
+    font-family: sans-serif;
+    font-size: 10px;
+}
+
+.timeline-axis path,
+.timeline-axis line {
+    fill: none;
+    stroke: var(--text-muted);
+    shape-rendering: crispEdges;
+}
+
+.timeline-rect:hover {
+    opacity: 0.8;
+    cursor: pointer;
+}
+
+.timeline-tooltip {
+    position: absolute;
+    padding: 8px;
+    background: var(--surface-3);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    pointer-events: none;
+    font-size: 12px;
+    box-shadow: var(--elevation-2);
+    z-index: 1000;
+    color: var(--text-primary);
+}
+
+/* ================================================================ */
+/* Sarcastic jury labels                                            */
+/* ================================================================ */
+
+.jury-roast-label {
+    font-family: var(--font-note);
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    font-weight: 400;
+    font-style: italic;
+}
+
+/* Dropdown disabled */
+.dropdown-disabled {
+    opacity: 0.4;
+    pointer-events: none;
+}

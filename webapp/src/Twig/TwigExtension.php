@@ -1,0 +1,1366 @@
+<?php declare(strict_types=1);
+
+namespace App\Twig;
+
+use App\Entity\BaseApiEntity;
+use App\Entity\Contest;
+use App\Entity\ContestProblem;
+use App\Entity\ExternalJudgement;
+use App\Entity\ExternalRun;
+use App\Entity\ExternalSourceWarning;
+use App\Entity\HasExternalIdInterface;
+use App\Entity\Judging;
+use App\Entity\JudgingRun;
+use App\Entity\Problem;
+use App\Entity\Submission;
+use App\Entity\SubmissionFile;
+use App\Entity\Team;
+use App\Entity\Testcase;
+use App\Service\AwardService;
+use App\Service\ConfigurationService;
+use App\Service\DOMJudgeService;
+use App\Service\EventLogService;
+use App\Service\SubmissionService;
+use App\Utils\Scoreboard\ScoreboardMatrixItem;
+use App\Utils\Scoreboard\TeamScore;
+use App\Utils\Utils;
+use Doctrine\Common\Collections\Collection;
+use Doctrine\ORM\EntityManagerInterface;
+use Ramsey\Uuid\Uuid;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\Intl\Countries;
+use Symfony\Component\Intl\Exception\MissingResourceException;
+use Symfony\Component\Routing\RouterInterface;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Component\Serializer\SerializerInterface;
+use Twig\Attribute\AsTwigFilter;
+use Twig\Attribute\AsTwigFunction;
+use Twig\Environment;
+use Twig\Extra\Markdown\MarkdownRuntime;
+
+class TwigExtension
+{
+    /**
+     * @var array<string>
+     */
+    private array $latexFound;
+
+    public function __construct(
+        protected readonly DOMJudgeService $dj,
+        protected readonly ConfigurationService $config,
+        protected readonly Environment $twig,
+        protected readonly EntityManagerInterface $em,
+        protected readonly SubmissionService $submissionService,
+        protected readonly EventLogService $eventLogService,
+        protected readonly AwardService $awards,
+        protected readonly TokenStorageInterface $tokenStorage,
+        protected readonly AuthorizationCheckerInterface $authorizationChecker,
+        protected readonly RouterInterface $router,
+        protected readonly SerializerInterface $serializer,
+        #[Autowire('%kernel.project_dir%')]
+        protected readonly string $projectDir,
+    ) {}
+
+    #[AsTwigFilter('base64')]
+    public function base64Encode(string $string): string
+    {
+        return base64_encode($string);
+    }
+
+    #[AsTwigFilter('base64_decode')]
+    public function base64Decode(string $string): string
+    {
+        return base64_decode($string);
+    }
+
+    #[AsTwigFilter('convertUnprintableChars')]
+    public function convertUnprintableChars(string $input): string
+    {
+        $translationChars = ["\x7F" => "\u{2421}"]; // DEL (0x7F) -> ␡
+        for ($i = 0; $i <= 0x1F; $i++) {
+            if ($i === 0xA) {
+                continue; // Skip newline as we can & do show that
+            }
+            $translationChars[chr($i)] = mb_chr(0x2400 + $i, 'UTF-8');
+        }
+        return strtr($input, $translationChars);
+    }
+
+    #[AsTwigFilter('printtimediff')]
+    public function printtimediff(?float $start, ?float $end = null): string
+    {
+        return Utils::printtimediff($start, $end);
+    }
+
+    #[AsTwigFilter('printelapsedminutes')]
+    public function printelapsedminutes(float $start, float $end): string
+    {
+        $minutesElapsed = floor(($end - $start)/60);
+        if ($minutesElapsed < 1) {
+            return 'started less than 1 minute ago';
+        } elseif ($minutesElapsed == 1) {
+            return 'started 1 minute ago';
+        } else {
+            return 'started ' . $minutesElapsed . ' minutes ago';
+        }
+    }
+
+    /**
+     * Print a time formatted as specified. The format is according to date().
+     * @param bool $maskOutsideContest When true and contest is given replace time with before/after.
+     */
+    #[AsTwigFilter('printtime')]
+    public function printtime(string|float|null $datetime, ?string $format = null, ?Contest $contest = null, bool $maskOutsideContest = true): string
+    {
+        if ($datetime === null) {
+            $datetime = Utils::now();
+        }
+        if ($contest !== null && $this->config->get('show_relative_time')) {
+            $relativeTime = $contest->getContestTime((float)$datetime);
+            if ($maskOutsideContest) {
+                if ($relativeTime < 0) {
+                    return "Before contest";
+                }
+                if ($relativeTime > $contest->getContestTime($contest->getEndtime())) {
+                    // The case where it would be exactly at EndTime is important to display
+                    return "After contest";
+                }
+            }
+            $sign         = ($relativeTime < 0 ? -1 : 1);
+            $relativeTime *= $sign;
+            // We're not showing seconds, while the last minute before
+            // contest start should show as "-0:01", so if there's a
+            // nonzero amount of seconds before the contest, we have to
+            // add a minute.
+            $s            = $relativeTime % 60;
+            $relativeTime = ($relativeTime - $s) / 60;
+            if ($sign < 0 && $s > 0) {
+                $relativeTime++;
+            }
+            $m            = $relativeTime % 60;
+            $relativeTime = ($relativeTime - $m) / 60;
+            $h            = $relativeTime;
+            if ($sign < 0) {
+                return sprintf("-%d:%02d", $h, $m);
+            } else {
+                return sprintf("%d:%02d", $h, $m);
+            }
+        } else {
+            if ($format === null) {
+                $format = $this->config->get('time_format');
+            }
+            return Utils::printtime($datetime, $format);
+        }
+    }
+
+    #[AsTwigFilter('printHumanTimeDiff')]
+    public function printHumanTimeDiff(float|null $startTime = null, float|null $endTime = null): string
+    {
+        if ($startTime === null) {
+            return '';
+        }
+        $suffix = '';
+        if ($endTime === null) {
+            $suffix = ' ago';
+            $endTime = Utils::now();
+        }
+        $diff = $endTime - $startTime;
+
+        if ($diff < 120) {
+            return (int)($diff) . ' seconds' . $suffix;
+        }
+        $diff /= 60;
+        if ($diff < 120) {
+            return (int)($diff) . ' minutes' . $suffix;
+        }
+        $diff /= 60;
+        if ($diff < 48) {
+            return (int)($diff) . ' hours' . $suffix;
+        }
+        $diff /= 24;
+        return (int)($diff) . ' days' . $suffix;
+    }
+
+    /**
+     * Helper function to print a time in the default/configured format,
+     * and a hover title attribute with the full datetime string.
+     *
+     * @param Contest|null $contest If given, print time relative to that contest start.
+     */
+    #[AsTwigFilter('printtimeHover', isSafe: ['html'])]
+    public function printtimeHover(string|float $datetime, ?Contest $contest = null): string
+    {
+        return '<span title="' .
+               Utils::printtime($datetime, 'Y-m-d H:i:s (T)') . '">' .
+               $this->printtime($datetime, null, $contest) .
+               '</span>';
+    }
+
+    #[AsTwigFilter('printLazyMode')]
+    public static function printLazyMode(?int $val): string
+    {
+        switch ($val) {
+            case false:
+                return "-";
+            case DOMJudgeService::EVAL_DEMAND:
+                return "On demand";
+            case DOMJudgeService::EVAL_FULL:
+                return "No";
+            case DOMJudgeService::EVAL_LAZY:
+                return "Yes";
+            default:
+                return "Unknown mode $val";
+        }
+    }
+
+    #[AsTwigFilter('printYesNo')]
+    public static function printYesNo(bool $val): string
+    {
+        return $val ? 'Yes' : 'No';
+    }
+
+    #[AsTwigFunction('button', isSafe: ['html'])]
+    public function button(
+        string  $url,
+        string  $text,
+        string  $type = 'primary',
+        ?string $icon = null,
+        bool    $isAjaxModal = false
+    ): string {
+        if ($icon) {
+            $icon = sprintf('<i class="fas fa-%s"></i>&nbsp;', $icon);
+        }
+
+        if ($isAjaxModal) {
+            return sprintf('<a href="%s" class="btn btn-%s" title="%s" data-ajax-modal>%s%s</a>', $url, $type, $text,
+                           $icon, $text);
+        } else {
+            return sprintf('<a href="%s" class="btn btn-%s" title="%s">%s%s</a>', $url, $type, $text, $icon, $text);
+        }
+    }
+
+    #[AsTwigFilter('statusClass')]
+    public static function statusClass(string $status): string
+    {
+        return match ($status) {
+            'noconn' => 'text-muted',
+            'crit' => 'text-danger',
+            'warn' => 'text-warning',
+            'ok' => 'text-success',
+            default => '',
+        };
+    }
+
+    #[AsTwigFilter('statusIcon', isSafe: ['html'])]
+    public static function statusIcon(string $status): string
+    {
+        switch ($status) {
+            case 'noconn':
+                $icon = 'question';
+                break;
+            case 'crit':
+                $icon = 'times';
+                break;
+            case 'warn':
+                $icon = 'exclamation';
+                break;
+            case 'ok':
+                $icon = 'check';
+                break;
+            default:
+                return $status;
+        }
+        return sprintf('<i class="fas fa-%s-circle" aria-hidden="true"></i><span class="sr-only">%s</span>', $icon,
+                       $status);
+    }
+
+    #[AsTwigFilter('countryFlag', isSafe: ['html'])]
+    public function countryFlag(?string $alpha3CountryCode, bool $showFullname = false): string
+    {
+        if (empty($alpha3CountryCode)) {
+            return '';
+        }
+
+        try {
+            $countryAlpha2 = strtolower(Countries::getAlpha2Code($alpha3CountryCode));
+        } catch (MissingResourceException) {
+            return '';
+        }
+        $assetFunction  = $this->twig->getFunction('asset')->getCallable();
+        $countryFlagUrl = call_user_func($assetFunction, sprintf('flags/4x3/%s.svg', $countryAlpha2));
+
+        $countryName    = Countries::getAlpha3Name($alpha3CountryCode);
+
+        if ($showFullname) {
+            return sprintf('<img src="%s" alt="" class="countryflag"> %s',
+                           $countryFlagUrl, $countryName);
+        }
+        return sprintf('<img loading="lazy" src="%s" alt="%s" title="%s" class="countryflag">',
+           $countryFlagUrl, $alpha3CountryCode, $countryName);
+    }
+
+    #[AsTwigFilter('affiliationLogo', isSafe: ['html'])]
+    public function affiliationLogo(string $affiliationId, string $shortName): string
+    {
+        if ($asset = $this->dj->assetPath($affiliationId, 'affiliation')) {
+            $assetFunction = $this->twig->getFunction('asset')->getCallable();
+            $assetUrl      = call_user_func($assetFunction, $asset);
+            return sprintf('<img src="%s" alt="%s" class="affiliation-logo">',
+                           htmlspecialchars($assetUrl), htmlspecialchars($shortName));
+        }
+
+        return '';
+    }
+
+    #[AsTwigFilter('testcaseResults', isSafe: ['html'])]
+    public function testcaseResults(Submission $submission, ?bool $showExternal = false): string
+    {
+        // We use a direct SQL query here for performance reasons
+        if ($showExternal) {
+            /** @var ExternalJudgement|null $externalJudgement */
+            $externalJudgement   = $submission->getExternalJudgements()->first() ?: null;
+            $externalJudgementId = $externalJudgement?->getExtjudgementid();
+            $probId              = $submission->getProblem()->getProbid();
+            $testcases           = $this->em->getConnection()->fetchAllAssociative(
+                'SELECT er.result as runresult, t.ranknumber, t.description, t.sample
+                  FROM testcase t
+                  LEFT JOIN external_run er ON (er.testcaseid = t.testcaseid
+                                              AND er.extjudgementid = :extjudgementid)
+                  WHERE t.probid = :probid ORDER BY ranknumber',
+                ['extjudgementid' => $externalJudgementId, 'probid' => $probId]);
+
+            $submissionDone = $externalJudgement && !empty($externalJudgement->getEndtime());
+        } else {
+            /** @var Judging|bool $judging */
+            $judging   = $submission->getJudgings()->first();
+            $judgingId = $judging ? $judging->getJudgingid() : null;
+            $probId    = $submission->getProblem()->getProbid();
+            $testcases = $this->em->getConnection()->fetchAllAssociative(
+                'SELECT r.runresult, jh.hostname, jt.valid, t.ranknumber, t.description, t.sample
+                  FROM testcase t
+                  LEFT JOIN judging_run r ON (r.testcaseid = t.testcaseid
+                                              AND r.judgingid = :judgingid)
+                  LEFT JOIN judgetask jt ON (r.judgetaskid = jt.judgetaskid)
+                  LEFT JOIN judgehost jh on (jt.judgehostid = jh.judgehostid)
+                  WHERE t.probid = :probid ORDER BY ranknumber',
+                ['judgingid' => $judgingId, 'probid' => $probId]);
+
+            $submissionDone = $judging && !empty($judging->getEndtime());
+        }
+
+        $total = count($testcases);
+        $separator = '<span class="tc-sep"></span>';
+        $tcBar = '<span class="tc-bar">%s</span>';
+        if ($total === 0) {
+            return sprintf($tcBar, $separator);
+        }
+
+        $segments = '';
+        $lastTypeSample = true;
+
+        foreach ($testcases as $key => $testcase) {
+            if ($testcase['sample'] != $lastTypeSample) {
+                $segments       .= $separator;
+                $lastTypeSample = $testcase['sample'];
+            }
+
+            $class       = $submissionDone ? 'tc-pending-done' : 'tc-pending';
+            $resultLabel = 'pending';
+
+            if ($testcase['runresult'] !== null) {
+                if ($testcase['runresult'] === Judging::RESULT_CORRECT) {
+                    $class       = 'tc-correct';
+                    $resultLabel = 'correct';
+                } else {
+                    $resultSlug  = str_replace(' ', '-', $testcase['runresult']);
+                    $class       = 'tc-incorrect tc-r-' . htmlspecialchars($resultSlug);
+                    $resultLabel = $testcase['runresult'];
+                }
+            } elseif (array_key_exists('valid', $testcase) && !$testcase['valid']) {
+                $class       = 'tc-invalid';
+                $resultLabel = 'invalid';
+            } elseif (array_key_exists('hostname', $testcase) && $testcase['hostname'] !== null) {
+                $class       = 'tc-running';
+                $resultLabel = 'running';
+            }
+
+            if (!empty($testcase['description'])) {
+                $title = sprintf('Run %d: %s (%s)', $key + 1,
+                                 htmlspecialchars($testcase['description']), $resultLabel);
+            } else {
+                $title = sprintf('Run %d: %s', $key + 1, $resultLabel);
+            }
+
+            $segments .= sprintf('<span class="tc-seg %s" title="%s"></span>', $class, $title);
+        }
+        if (!str_contains($segments, $separator)) {
+            $segments .= $separator;
+        }
+
+        return sprintf($tcBar, $segments);
+    }
+
+    // TODO: this function shares a lot with the above one, unify them?
+    /**
+     * @param Testcase[] $testcases
+     * @param array<int, JudgingRun>|null $judgingRunsByTestcaseId
+     */
+    #[AsTwigFilter('displayTestcaseResults', isSafe: ['html'])]
+    public function displayTestcaseResults(
+        array $testcases,
+        bool $submissionDone,
+        bool $isExternal = false,
+        ?array $judgingRunsByTestcaseId = null,
+    ): string {
+        $results = '';
+        $lastTypeSample = true;
+        foreach ($testcases as $testcase) {
+            if ($testcase->getSample() != $lastTypeSample) {
+                $results        .= '<span class="tc-sep"></span>';
+                $lastTypeSample = $testcase->getSample();
+            }
+
+            $class     = $submissionDone ? 'secondary' : 'primary';
+            $text      = '?';
+            $isCorrect = false;
+            /** @var JudgingRun|ExternalRun|null $run */
+            if ($isExternal) {
+                $run = $testcase->getFirstExternalRun();
+            } elseif ($judgingRunsByTestcaseId !== null) {
+                $run = $judgingRunsByTestcaseId[$testcase->getTestcaseid()] ?? null;
+            } else {
+                $run = $testcase->getFirstJudgingRun();
+            }
+            if ($isExternal) {
+                $runResult = $run?->getResult();
+            } else {
+                $runResult = $run?->getRunresult();
+            }
+
+            if ($run) {
+                if ($runResult !== null) {
+                    $text  = substr($runResult, 0, 1);
+                    $class = 'danger';
+                    if ($runResult === Judging::RESULT_CORRECT) {
+                        $isCorrect = true;
+                        $text      = '✓';
+                        $class     = 'success';
+                    }
+                } elseif ($run->getJudgeTask()->getJudgehost() !== null) {
+                    $text  = '↺';
+                    $class = 'info';
+                }
+            }
+
+            $titleElements = ["#" . $testcase->getRank()];
+            if (!empty($testcase->getOrigInputFilename())) {
+                $titleElements[] = "name: " . $testcase->getOrigInputFilename();
+            }
+
+            $description = $testcase->getDescription(true);
+            if (!empty($description)) {
+                $titleElements[] = "desc: " . $description;
+            }
+
+            if ($run && $runResult !== null) {
+                $titleElements[] = sprintf('runtime: %ss', $run->getRuntime());
+                $titleElements[] = sprintf('result: %s', $runResult);
+            }
+            $icon    = sprintf('<span class="badge text-bg-%s badge-testcase">%s</span>', $class, $text);
+            $results .= sprintf('<a title="%s" href="#run-%d" %s>%s</a>',
+                join(', ', $titleElements), $testcase->getRank(),
+                                $isCorrect ? 'onclick="display_correctruns(true);"' : '', $icon);
+        }
+
+        return $results;
+    }
+
+    /**
+     * Render a single testcase result as a badge (box).
+     */
+    #[AsTwigFilter('displayScoringTestcaseResult', isSafe: ['html'])]
+    public function displayScoringTestcaseResult(?string $runResult, int $rank): string
+    {
+        $class = 'secondary';
+        $text  = '?';
+        if ($runResult !== null) {
+            $text  = substr($runResult, 0, 1);
+            $class = 'danger';
+            if ($runResult === Judging::RESULT_CORRECT) {
+                $text  = '✓';
+                $class = 'success';
+            }
+        }
+
+        return sprintf('<a href="#run-%d"><span class="badge text-bg-%s badge-testcase">%s</span></a>',
+            $rank, $class, $text);
+    }
+
+    #[AsTwigFilter('printResult', isSafe: ['html'])]
+    public function printResult(
+        ?string $result,
+        bool $valid = true,
+        bool $jury = false,
+        bool $onlyRejectedForIncorrect = false,
+    ): string {
+        $result = strtolower($result ?? '');
+        switch ($result) {
+            case 'too-late':
+                $style = 'sol_queued';
+                break;
+            /** @noinspection PhpMissingBreakStatementInspection */
+            case '':
+                $result = 'judging';
+            // no break
+            case 'judging':
+            case 'queued':
+            case 'pending':
+            case 'aborted':
+                if (!$jury) {
+                    $result = 'pending';
+                }
+                $style = 'sol_queued';
+                break;
+            case 'internal':
+                if (!$jury) {
+                    $result = 'pending';
+                    $style = 'sol_queued';
+                } else {
+                    $style = 'sol_internal';
+                }
+                break;
+            case 'correct':
+                $style = 'sol_correct';
+                break;
+            default:
+                $style = 'sol_incorrect';
+                if ($onlyRejectedForIncorrect) {
+                    $result = 'rejected';
+                }
+        }
+
+        return sprintf('<span class="sol %s">%s</span>', $valid ? $style : 'disabled', $result);
+    }
+
+    #[AsTwigFilter('printValidJuryResult', isSafe: ['html'])]
+    public function printValidJuryResult(?string $result): string
+    {
+        return $this->printResult($result, true, true);
+    }
+
+    #[AsTwigFilter('printValidJurySubmissionResult', isSafe: ['html'])]
+    public function printValidJurySubmissionResult(Submission $submission, bool $forDisplay = true): string
+    {
+        if ($submission->isImportError()) {
+            $result = 'import-error';
+            return $forDisplay ? $this->printValidJuryResult($result) : $result;
+        }
+
+        /** @var Judging|null $firstJudging */
+        $firstJudging  = $submission->getJudgings()->first();
+        $judgingResult = '';
+        if ($firstJudging) {
+            $judgingResult = $forDisplay
+                ? $this->printValidJuryResult($firstJudging->getResult())
+                : $firstJudging->getResult();
+        }
+        $output = $forDisplay ? '' : 'queued';
+        if ($submission->getSubmittime() > $submission->getContest()->getEndtime()) {
+            if ($forDisplay) {
+                $output .= $this->printValidJuryResult('too-late');
+            }
+            if ($firstJudging && $firstJudging->getResult()) {
+                if ($forDisplay) {
+                    $output .= ' (' . $judgingResult . ')';
+                } else {
+                    $output = $judgingResult;
+                }
+            }
+        } elseif (!$firstJudging || !$firstJudging->getResult()) {
+            if ($firstJudging && $firstJudging->isStarted()) {
+                $output = $forDisplay ? $this->printValidJuryResult('') : 'judging';
+            } else {
+                $output = $forDisplay ? $this->printValidJuryResult('queued') : 'queued';
+            }
+        } else {
+            $output = $judgingResult;
+        }
+
+        if ($forDisplay && $submission->isStillBusy()) {
+            $output .= ' (&hellip;)';
+        }
+
+        return $output;
+    }
+
+    #[AsTwigFilter('externalCcsUrl')]
+    public function externalCcsUrl(Submission $submission): ?string
+    {
+        $extCcsUrl = $this->config->get('external_ccs_submission_url');
+        if (!empty($extCcsUrl)) {
+            return str_replace(['[contest]', '[id]'],
+                [$submission->getContest()->getExternalid(), $submission->getExternalid()],
+                $extCcsUrl);
+        }
+
+        return null;
+    }
+
+    /**
+     * Prints the first file (and potentially the number of additional files).
+     *
+     * @param Collection<int, SubmissionFile> $files
+     */
+    #[AsTwigFilter('printFiles', isSafe: ['html'])]
+    public function printFiles(Collection $files): string
+    {
+        $files = $files->toArray();
+        if (empty($files)) {
+            // Should not happen, but better do something reasonable here if it would.
+            return "source code";
+        }
+        $firstFile = $files[0]->getFilename();
+        if (count($files) == 1) {
+            return sprintf('<span class="hostname">%s</span>', htmlspecialchars($firstFile));
+        }
+        return sprintf('<span class="filename">%s</span> (and %d more)',
+                       htmlspecialchars($firstFile),
+                       count($files) - 1
+        );
+    }
+
+    /**
+     * Formats a given hostname. If $full = true, then the full hostname will be printed,
+     * else only the local part (for keeping tables readable)
+     */
+    #[AsTwigFilter('printHost', isSafe: ['html'])]
+    public function printHost(?string $hostname, bool $full = false): string
+    {
+        if ($hostname === null) {
+            return '<span class="nodata">hostname unset</span>';
+        }
+        // Shorten the hostname to first label, but not if it's an IP address.
+        if (!$full && !preg_match('/^\d{1,3}(\.\d{1,3}){3}$/', $hostname)) {
+            $expl     = explode('.', $hostname);
+            $hostname = array_shift($expl);
+        }
+
+        return sprintf('<span class="hostname">%s</span>', htmlspecialchars($hostname));
+    }
+
+    /**
+     * Extract the longest common prefix of all the provided strings.
+     *
+     * @param string[] $strings
+     */
+    private function getCommonPrefix(array $strings): string
+    {
+        $common_prefix = $strings[0];
+        foreach ($strings as $string) {
+            $len = strlen($string);
+            while ($len > 0) {
+                if (substr_compare($common_prefix, $string, 0, $len) == 0) {
+                    break;
+                }
+                $len--;
+            }
+            if ($len == 0) {
+                $common_prefix = "";
+                break;
+            }
+            $common_prefix = substr($common_prefix, 0, $len);
+        }
+        return $common_prefix;
+    }
+
+    /**
+     * Formats a list of given hostnames, extracting a common prefix and suffix.
+     *
+     * @param string[] $hostnames
+     */
+    #[AsTwigFilter('printHosts', isSafe: ['html'])]
+    public function printHosts(array $hostnames): string
+    {
+        $hostnames = array_values($hostnames);
+        if (empty($hostnames)) {
+            return "";
+        }
+        if (count($hostnames) == 1) {
+            return $this->printHost($hostnames[0]);
+        }
+        $hostnames = array_unique($hostnames);
+
+        $local_parts = [];
+        foreach ($hostnames as $hostname) {
+            // Shorten the hostname to first label, but not if it's an IP address.
+            if (!preg_match('/^\d{1,3}(\.\d{1,3}){3}$/', $hostname)) {
+                $expl     = explode('.', $hostname);
+                $hostname = array_shift($expl);
+            }
+            $local_parts[] = $hostname;
+        }
+
+        // Extract the longest common prefix.
+        $common_prefix = $this->getCommonPrefix($local_parts);
+        $prefix_len = strlen($common_prefix);
+
+        // Extract the longest common suffix.
+        $reversed = array_map(strrev(...), $local_parts);
+        $common_suffix = strrev($this->getCommonPrefix($reversed));
+        $suffix_len = strlen($common_suffix);
+
+        // Extract the list of remaining parts. This list may contain empty values. If $common_prefix overlaps
+        // $common_suffix, then $common_prefix = $common_suffix = the entire string.
+        $middle_parts = array_map(fn($host) => substr($host, $prefix_len, strlen($host) - $prefix_len - $suffix_len), $local_parts);
+        // Usually the middle parts contain numbers, so use natural sort for them.
+        usort($middle_parts, strnatcmp(...));
+
+        if (empty($common_prefix) && empty($common_suffix)) {
+            // No common prefix nor suffix: list all the names without "{}".
+            return implode(", ", array_map($this->printHost(...), $hostnames));
+        } else {
+            $hosts = $common_prefix . "{" . implode(",", $middle_parts) . "}" . $common_suffix;
+            return $this->printHost($hosts, true);
+        }
+    }
+
+    #[AsTwigFilter('lineCount')]
+    public function lineCount(string $input): int
+    {
+        return mb_substr_count($input, "\n");
+    }
+
+    #[AsTwigFilter('interactiveLog', isSafe: ['html'])]
+    public function interactiveLog(string $log, bool $forTeam = false): string
+    {
+        $truncated  = '/\[output display truncated after \d* B\]$/';
+        $matches    = [];
+        $truncation = "";
+        if (preg_match($truncated, $log, $matches)) {
+            $truncation = $matches[0];
+            $log        = preg_replace($truncated, "", $log);
+            $log        = rtrim($log);
+        }
+        if ($forTeam) {
+            $header = "<table><tr><th>jury</th><th>your submission<th></tr>\n";
+        } else {
+            $header = "<table><tr><th>time</th><th>validator</th><th>submission<th></tr>\n";
+        }
+        $body = "";
+        $idx  = 0;
+        while ($idx < strlen($log)) {
+            $slashPos = strpos($log, "/", $idx);
+            if ($slashPos === false) {
+                break;
+            }
+            $time     = substr($log, $idx + 1, $slashPos - $idx - 1);
+            $idx      = $slashPos + 1;
+            $closePos = strpos($log, "]", $idx);
+            if ($closePos === false) {
+                break;
+            }
+            $lenStr = substr($log, $idx, $closePos - $idx);
+            $len    = (int)$lenStr;
+            $idx    = $closePos + 1;
+            if ($idx >= strlen($log)) {
+                break;
+            }
+            $is_validator = $log[$idx] == '>' || $log[$idx] == ']';
+            if ($log[$idx] == ']' || $log[$idx] == '[') {
+                $content = '<td style="font-style:italic; color: dimgrey;">EOF from program</td>';
+            } else {
+                $content = substr($log, $idx + 3, $len);
+                if (empty($content)) {
+                    break;
+                }
+                $content = htmlspecialchars($content);
+                $content = '<td class="output_text">'
+                    . str_replace("\n", "\u{21B5}<br/>", $content)
+                    . '</td>';
+            }
+            $idx       += $len + 4;
+            $team      = $is_validator ? '<td></td>' : $content;
+            $validator = $is_validator ? $content : '<td></td>';
+            $body      .= "<tr>" . ($forTeam ? "" : "<td>$time</td>")
+                          . $validator
+                          . $team
+                          . "</tr>\n";
+        }
+        return $header . $body . "</table>" . $truncation;
+    }
+
+    /**
+     * @param array{output_run: string, output_reference: string} $runOutput
+     */
+    #[AsTwigFilter('runDiff', isSafe: ['html'])]
+    public function runDiff(array $runOutput): string
+    {
+        // TODO: can be improved using diffposition.txt
+        // FIXME: only show when diffposition.txt is set?
+        // FIXME: cut off after XXX lines
+        $lines_team = preg_split('/\n/', trim($this->convertUnprintableChars($runOutput['output_run'])));
+        $lines_ref  = preg_split('/\n/', trim($runOutput['output_reference']));
+
+        $diffs    = [];
+        $firstErr = count($lines_team) + 1;
+        $lastErr  = -1;
+        $n        = min(count($lines_team), count($lines_ref));
+        for ($i = 0; $i < $n; $i++) {
+            $lcs = Utils::computeLcsDiff($lines_team[$i], $lines_ref[$i]);
+            if ($lcs[0] === true) {
+                $firstErr = min($firstErr, $i);
+                $lastErr  = max($lastErr, $i);
+            }
+            $diffs[] = $lcs[1];
+        }
+        $contextLines = 5;
+        $firstErr     -= $contextLines;
+        $lastErr      += $contextLines;
+        $firstErr     = max(0, $firstErr);
+        $lastErr      = min(count($diffs) - 1, $lastErr);
+        $result       = "<br/>\n<table class=\"lcsdiff output_text\">\n";
+        if ($firstErr > 0) {
+            $result .= "<tr><td class=\"linenr\">[...]</td><td></td></tr>\n";
+        }
+        for ($i = $firstErr; $i <= $lastErr; $i++) {
+            $result .= "<tr><td class=\"linenr\">" . ($i + 1) . "</td><td>" . $diffs[$i] . "</td></tr>";
+        }
+        if ($lastErr < count($diffs) - 1) {
+            $result .= "<tr><td class=\"linenr\">[...]</td><td></td></tr>\n";
+        }
+        $result .= "</table>\n";
+
+        return $result;
+    }
+
+    /**
+     * Output a (optionally readonly) code editor for the given submission file.
+     * @param string|null $language Editor language to use
+     * @param bool $editable Whether to allow editing
+     * @param string $elementToUpdate HTML element to update when input changes
+     * @param string|null $filename If $language is null, filename to use to determine language
+     */
+    #[AsTwigFilter('codeEditor', isSafe: ['html'])]
+    public function codeEditor(
+        string  $code,
+        string  $index,
+        ?string $language = null,
+        bool    $editable = false,
+        string  $elementToUpdate = '',
+        ?string $filename = null
+    ): string {
+        $editor = <<<HTML
+<div class="editor" id="__EDITOR__"></div>
+<script>
+$(function() {
+    require(['vs/editor/editor.main'], function () {
+        const element = document.getElementById('__EDITOR__');
+        const content = %s;
+        const filePath = %s;
+        const uri = filePath ? monaco.Uri.file(filePath) : monaco.Uri.parse("editor-__EDITOR__");
+        const model = monaco.editor.createModel(content, undefined, uri);
+
+        const editor = monaco.editor.create(element, {
+            scrollbar: {
+                alwaysConsumeMouseWheel: false,
+                vertical: 'auto',
+                horizontal: 'auto'
+            },
+            scrollBeyondLastLine: false,
+            automaticLayout: true,
+            readOnly: %s,
+            theme: getCurrentEditorTheme(),
+        });
+        editor.setModel(model);
+        %s
+        %s
+    });
+});
+</script>
+HTML;
+        $rank   = $index;
+        $id     = sprintf('editor%s', $rank);
+        $source = Utils::reencodeUtf8($code);
+        if ($elementToUpdate) {
+            $extraForEdit = <<<JS
+editor.getModel().onDidChangeContent(() => {
+    const newValue = editor.getValue();
+    const textarea = document.getElementById("$elementToUpdate");
+    textarea.value = newValue;
+});
+JS;
+        } else {
+            $extraForEdit = '';
+        }
+
+        if ($language !== null) {
+            $mode = <<<JS
+model.setLanguage("$language");
+JS;
+        } else {
+            $mode = '';
+        }
+
+        return str_replace('__EDITOR__', $id,
+                           sprintf(
+                            $editor,
+                            $this->serializer->serialize($source, 'json'),
+                            $this->serializer->serialize($filename, 'json'),
+                            $editable ? 'false' : 'true',
+                            $mode,
+                            $extraForEdit
+        ));
+    }
+
+    /** @param array<int, array{
+     *      rank: int,
+     *      filename: string,
+     *      source: string,
+     *      renamedFrom?: string
+     * }> $files */
+    #[AsTwigFunction('showDiff', isSafe: ['html'])]
+    public function showDiff(string $editorId, string $diffId, string $submissionId, string $filename, array $files): string
+    {
+        $editor = <<<HTML
+<div class="editor" id="$diffId"></div>
+<script>
+$(function() {
+    const editorId = '%s';
+    const diffId = '%s';
+    const submissionId = '%s';
+    const models = %s;
+    require(['vs/editor/editor.main'], () => {
+        initDiffEditorTab(editorId, diffId, submissionId, models);
+    });
+});
+</script>
+HTML;
+
+        return sprintf(
+            $editor,
+            $editorId,
+            $diffId,
+            $submissionId,
+            $this->serializer->serialize($files, 'json'),
+        );
+    }
+
+    #[AsTwigFilter('printContestStart')]
+    public function printContestStart(Contest $contest): string
+    {
+        $res = "scheduled to start ";
+        if (!$contest->getStarttimeEnabled()) {
+            $res = "start delayed, was scheduled ";
+        }
+        if ($this->printtime(Utils::now(), 'Ymd') == $this->printtime($contest->getStarttime(false), 'Ymd')) {
+            // Today
+            $res .= "at " . $this->printtime($contest->getStarttime(false));
+        } else {
+            // Print full date
+            $res .= "on " . $this->printtime($contest->getStarttime(false), 'D d M Y H:i:s T');
+        }
+        return $res;
+    }
+
+    /**
+     * @return string[]
+     */
+    #[AsTwigFunction('customAssetFiles')]
+    public function customAssetFiles(string $type): array
+    {
+        if (in_array($type, ['css', 'js'])) {
+            return $this->dj->getAssetFiles("$type/custom");
+        }
+
+        return [];
+    }
+
+    /**
+     * Print the relative time in h:mm:ss[.uuuuuu] format.
+     */
+    #[AsTwigFilter('printTimeRelative')]
+    public function printTimeRelative(float $relativeTime, bool $useMicroseconds = false): string
+    {
+        $sign         = $relativeTime < 0 ? '-' : '';
+        $relativeTime = abs($relativeTime);
+        $fracString   = '';
+
+        if ($useMicroseconds) {
+            $fracString   = explode('.', sprintf('%.6f', $relativeTime))[1];
+            $relativeTime = (int)floor($relativeTime);
+        } else {
+            // For negative times we still want to floor, but we've
+            // already removed the sign, so take ceil() if negative.
+            $relativeTime = (int)($sign == '-' ? ceil($relativeTime) : floor($relativeTime));
+        }
+
+        $h            = (int)floor($relativeTime / 3600);
+        $relativeTime %= 3600;
+
+        $m            = (int)floor($relativeTime / 60);
+        $relativeTime %= 60;
+
+        $s = (int)$relativeTime;
+
+        if ($useMicroseconds) {
+            $s .= '.' . $fracString;
+        }
+
+        return sprintf($sign . '%01d:%02d:%02d' . $fracString, $h, $m, $s);
+    }
+
+    /**
+     * Display the scoretime for the given time.
+     */
+    #[AsTwigFilter('scoreTime')]
+    public function scoreTime(string|float $time): int
+    {
+        return Utils::scoretime($time, (bool)$this->config->get('score_in_seconds'));
+    }
+
+    #[AsTwigFunction('calculatePenaltyTime')]
+    public function calculatePenaltyTime(int $penaltyTime, bool $solved, int $num_submissions): int
+    {
+        return Utils::calcPenaltyTime($solved, $num_submissions, $penaltyTime,
+                                      (bool)$this->config->get('score_in_seconds'));
+    }
+
+    /**
+     * Print the given description, collapsing it by default if it is too big.
+     */
+    #[AsTwigFilter('descriptionExpand', isSafe: ['html'])]
+    public function descriptionExpand(?string $description = null): string
+    {
+        if ($description == null) {
+            return '';
+        }
+        $descriptionLines = explode("\n", $description);
+        if (count($descriptionLines) <= 3) {
+            return implode('<br>', $descriptionLines);
+        } else {
+            $default         = implode('<br>', array_slice($descriptionLines, 0, 3));
+            $defaultEscaped  = htmlspecialchars($default);
+            $expandedEscaped = htmlspecialchars(implode('<br>', $descriptionLines));
+            return <<<EOF
+<span>
+    <span data-expanded="$expandedEscaped" data-collapsed="$defaultEscaped">
+    $default
+    </span>
+    <br/>
+    <a href="javascript:;" onclick="toggleExpand(event)">[expand]</a>
+</span>
+EOF;
+        }
+    }
+
+    #[AsTwigFunction('shadowMode')]
+    public function shadowMode(): bool
+    {
+        return $this->dj->shadowMode();
+    }
+
+    #[AsTwigFilter('wrapUnquoted')]
+    public function wrapUnquoted(string $text, int $width = 75, string $quote = '>'): string
+    {
+        return Utils::wrapUnquoted($text, $width, $quote);
+    }
+
+    #[AsTwigFilter('hexColorToRGBA')]
+    public function hexColorToRGBA(string $text, float $opacity = 1): string
+    {
+        $col = Utils::convertToHex($text);
+        if (is_null($col)) {
+            return $text;
+        }
+        $ret = preg_match_all("/[0-9A-Fa-f]{2}/", $col, $m);
+        if (!($ret && count($m[0]))) {
+            return $text;
+        }
+
+        $m = current($m);
+        switch (count($m)) {
+            case 4:
+                // We also have opacity; load that and use
+                // RGB of case 3
+                $opacity = hexdec(array_pop($m));
+                // no-break
+            case 3:
+                $vals   = array_map(hexdec(...), $m);
+                $vals[] = $opacity;
+
+                return "rgba(" . implode(",", $vals) . ")";
+        }
+
+        return $text;
+    }
+
+    #[AsTwigFilter('tsvField')]
+    public function toTsvField(string $field): string
+    {
+        return Utils::toTsvField($field);
+    }
+
+    #[AsTwigFilter('fileTypeIcon')]
+    public function fileTypeIcon(string $type): string
+    {
+        $iconName = match ($type) {
+            'pdf' => 'pdf',
+            'txt' => 'alt',
+            default => 'code',
+        };
+
+        return 'fas fa-file-' . $iconName;
+    }
+
+    #[AsTwigFilter('problemBadge', isSafe: ['html'])]
+    public function problemBadge(?ContestProblem $problem, bool $grayedOut = false): string
+    {
+        $rgb = Utils::convertToHex($problem?->getColor() ?? '#ffffff');
+        if ($grayedOut || empty($rgb)) {
+            $rgb = Utils::convertToHex('whitesmoke');
+        }
+
+        [$foreground, $border] = Utils::hexToForegroundAndBorder($rgb);
+
+        if ($grayedOut) {
+            $foreground = 'silver';
+            $border = 'linen';
+        }
+        return sprintf(
+            '<span class="badge problem-badge" style="background-color: %s; border: 1px solid %s"><span style="color: %s;">%s</span></span>',
+            $rgb,
+            $border,
+            $foreground,
+            $problem?->getShortname() ?? '?'
+        );
+    }
+
+    #[AsTwigFilter('problemBadgeMaybe', isSafe: ['html'])]
+    public function problemBadgeMaybe(
+        ContestProblem $problem,
+        ScoreboardMatrixItem $matrixItem,
+        TeamScore $score,
+        bool $static = false,
+    ): string {
+        $rgb = Utils::convertToHex($problem->getColor() ?? '#ffffff');
+        if (!$matrixItem->isCorrect || empty($rgb)) {
+            $rgb = Utils::convertToHex('whitesmoke');
+        }
+
+        [$foreground, $border] = Utils::hexToForegroundAndBorder($rgb);
+
+        if (!$matrixItem->isCorrect) {
+            $foreground = 'silver';
+            $border = 'linen';
+        }
+
+        $submissionsUrl = $static
+            ? $this->router->generate('public_submissions_data')
+            : $this->router->generate('public_submissions_data_cell', [
+                'teamId' => $score->team->getExternalid(),
+                'problemId' => $problem->getExternalId(),
+            ]);
+
+        $ret = sprintf(<<<HTML
+                <span class="badge problem-badge"
+                      style="font-size: x-small; background-color: %s; min-width: 18px; border: 1px solid %s;"
+                      data-submissions-url="%s"
+                      data-team-id="%s"
+                      data-problem-id="%s">
+                    <span style="color: %s;">%s</span>
+                </span>
+                HTML,
+            $rgb,
+            $border,
+            $submissionsUrl,
+            $score->team->getExternalid(),
+            $problem->getExternalId(),
+            $foreground,
+            $problem->getShortname()
+        );
+        if (!$matrixItem->isCorrect) {
+            if ($matrixItem->numSubmissionsPending > 0) {
+                $ret = '<span><span class="mobile-pending">' . $ret . '</span></span>';
+            } elseif ($matrixItem->numSubmissions > 0) {
+                $ret = '<span><span class="strike-diagonal">' . $ret . '</span></span>';
+            }
+        }
+        return $ret;
+    }
+
+    #[AsTwigFilter('problemBadgeForContest', isSafe: ['html'])]
+    public function problemBadgeForContest(Problem $problem, ?Contest $contest = null): string
+    {
+        $contest ??= $this->dj->getCurrentContest();
+        $contestProblem = $contest?->getContestProblem($problem);
+        return $contestProblem === null ? '' : $this->problemBadge($contestProblem);
+    }
+
+    #[AsTwigFilter('printMetadata', isSafe: ['html'])]
+    public function printMetadata(?string $metadata): string
+    {
+        if ($metadata === null) {
+            return '';
+        }
+        $metadata = Utils::parseMetadata($metadata);
+        $result = '<span style="display:inline; margin-left: 5px;">';
+
+        if (isset($metadata['cpu-time']) || isset($metadata['wall-time'])) {
+            $result .= '<i class="fas fa-stopwatch" title="runtime"></i> ';
+        }
+
+        if (isset($metadata['cpu-time'])) {
+            $result .= $metadata['cpu-time'] . 's CPU, ';
+        }
+        if (isset($metadata['wall-time'])) {
+            $result .= $metadata['wall-time'] . 's wall, ';
+        }
+        if (isset($metadata['memory-bytes'])) {
+            $result .= '<i class="fas fa-memory" title="RAM"></i> '
+                . Utils::printsize((int)($metadata['memory-bytes'])) . ', ';
+        }
+        if (isset($metadata['exitcode'])) {
+            $result .= '<i class="far fa-question-circle" title="exit-status"></i> '
+                . 'exit-code: ' . $metadata['exitcode'];
+        }
+        if (isset($metadata['signal'])) {
+            $result .= ' signal: ' . $metadata['signal'];
+        }
+        $result .= '</span>';
+        return $result;
+    }
+
+    #[AsTwigFilter('printWarningContent', isSafe: ['html'])]
+    public function printWarningContent(ExternalSourceWarning $warning): string
+    {
+        switch ($warning->getType()) {
+            case ExternalSourceWarning::TYPE_UNSUPORTED_ACTION:
+                $action = $warning->getContent()['action'];
+                return "Action $action not supported for this entity type";
+            case ExternalSourceWarning::TYPE_DATA_MISMATCH:
+                $rows = [];
+                $null = '&lt;null&gt;';
+                foreach ($warning->getContent()['diff'] as $field => $diff) {
+                    $tdField    = "<td><code>$field</code></td>";
+                    $tdUs       = sprintf(
+                        '<td><code>%s</code></td>',
+                        $diff['us'] ?? $null
+                    );
+                    $tdExternal = sprintf(
+                        '<td><code>%s</code></td>',
+                        $diff['external'] ?? $null
+                    );
+                    $rows[]     = "<tr>{$tdField}{$tdUs}{$tdExternal}</tr>";
+                }
+
+                $header  = <<<'EOF'
+<thead>
+<tr>
+<th style="width: 20%;">Field</th>
+<th style="width: 40%;">Our value</th>
+<th style="width: 40%;">External value</th>
+</tr>
+</thead>
+EOF;
+                $rowData = implode('', $rows);
+
+                return "<table class='table table-sm table-striped'>$header<tbody>$rowData</tbody></table>";
+            case ExternalSourceWarning::TYPE_DEPENDENCY_MISSING:
+                $rows = [];
+                foreach ($warning->getContent()['dependencies'] as $dependency) {
+                    $type   = $dependency['type'];
+                    $id     = $dependency['id'];
+                    $rows[] = "<tr><td>$type</td><td>$id</td></tr>";
+                }
+                $header  = <<<'EOF'
+<thead>
+<tr>
+<th style="width: 20%;">Type</th>
+<th style="width: 80%;">ID</th>
+</tr>
+</thead>
+EOF;
+                $rowData = implode('', $rows);
+
+                return "<table class='table table-sm table-striped'>$header<tbody>$rowData</tbody></table>";
+            case ExternalSourceWarning::TYPE_ENTITY_NOT_FOUND:
+            case ExternalSourceWarning::TYPE_ENTITY_SHOULD_NOT_EXIST:
+                return '';
+            case ExternalSourceWarning::TYPE_SUBMISSION_ERROR:
+                return $warning->getContent()['message'];
+        }
+
+        return '';
+    }
+
+    /**
+     * Get the entity ID badge to display for the given entity.
+     */
+    #[AsTwigFilter('entityIdBadge', isSafe: ['html'])]
+    public function entityIdBadge(BaseApiEntity&HasExternalIdInterface $entity): string
+    {
+        $data = ['externalId' => $entity->getExternalid()];
+
+        if ($entity instanceof Team) {
+            $data['label'] = $entity->getLabel();
+        }
+
+        return $this->twig->render('jury/entity_id_badge.html.twig', $data);
+    }
+
+    /**
+     * @param array<array{data: array<string, array{value: string, sortvalue?: string, title?: string, cssclass?: string}>,
+     *                    link: string,
+     *                    actions?: array{icon: string, title: string, link: string, ajaxModal?: bool},
+     *                    cssclass?: string
+     *        }> $tableData
+     */
+    #[AsTwigFilter('numTableActions')]
+    public function numTableActions(array $tableData): int
+    {
+        $maxNumActions = 0;
+        foreach ($tableData as $item) {
+            $maxNumActions = max($maxNumActions, count($item['actions'] ?? []));
+        }
+        return $maxNumActions;
+    }
+
+    #[AsTwigFilter('extensionToMime')]
+    public function extensionToMime(string $extension): string
+    {
+        return DOMJudgeService::EXTENSION_TO_MIMETYPE[$extension];
+    }
+
+    /**
+     * Extract all LaTeX code from the given string, sanitize the markdown and
+     * inject the original LaTeX code back so MathJax can render it.
+     */
+    #[AsTwigFilter('domjudgeMarkdownToHtml', isSafe: ['html'])]
+    public function domjudgeMarkdownToHTML(string $markdown): string
+    {
+        $latexPlaceholder = Uuid::uuid4()->toString();
+        while (str_contains($markdown, $latexPlaceholder)) {
+            $latexPlaceholder = Uuid::uuid4()->toString();
+        }
+
+        $markdown = preg_replace_callback(
+            '/(\$[\s\S]*?\$)/',
+            function (array $matches) use ($latexPlaceholder): string {
+                // Store and replace matches
+                $this->latexFound[] = $matches[1];
+                return $latexPlaceholder;
+            },
+            $markdown
+        );
+
+        /** @var MarkdownRuntime $runtime */
+        $runtime = $this->twig->getRuntime(MarkdownRuntime::class);
+        $markdown = (string)$runtime->convert($markdown);
+
+        return preg_replace_callback(
+            "/$latexPlaceholder/",
+            fn(): string => array_shift($this->latexFound), $markdown
+        );
+    }
+}

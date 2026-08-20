@@ -1,0 +1,18 @@
+{% extends "team/base.html.twig" %}
+
+{% block title %}Print - {{ parent() }}{% endblock %}
+
+{% block content %}
+
+    <div class="container submitform pt-5">
+        <div class="dl-panel">
+            <h1 class="text-center mb-4"><i class="fas fa-print"></i> Print source</h1>
+            {{ form(form) }}
+        </div>
+    </div>
+
+{% endblock %}
+
+{% block extrafooter %}
+    {% include 'partials/javascript_print.html.twig' %}
+{% endblock %}

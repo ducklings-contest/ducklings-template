@@ -1,0 +1,18 @@
+{% extends "team/base.html.twig" %}
+
+{% block title %}Leaderboard {{ contest.shortname | default('') }} - {{ parent() }}{% endblock %}
+
+{% block content %}
+    <div class="dl-page-hero">
+        <h1><i class="fas fa-trophy"></i> Leaderboard</h1>
+        <span class="dl-hero-tagline">You're either first or you're last, and you're definitely not first.</span>
+    </div>
+
+    <div data-ajax-refresh-target data-ajax-refresh-after="initializeScoreboard">
+        {% include 'partials/scoreboard.html.twig' with {jury: false, public: false, current_contest: current_team_contest, submissions_route: 'team_submissions', submissions_data_route: 'team_submissions_data_cell'} %}
+    </div>
+
+    <div data-submissions-modal>
+        {% include 'public/team_submissions_modal.html.twig' %}
+    </div>
+{% endblock %}

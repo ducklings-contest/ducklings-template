@@ -1,0 +1,362 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Kalam:wght@400;700&family=Inter:wght@400;500;600;700&display=swap');
+
+/**
+ * Ducklings login page — matches the guest landing hero
+ * (dot-grid background, glowing logo, fade-up entrance, pill buttons).
+ * Self-contained since this page loads independently of the app shell.
+ */
+
+:root {
+  --duck-yellow: #f6d447;
+  --duck-yellow-bright: #ffe066;
+  --duck-yellow-dark: #d4b42a;
+  --duck-yellow-dim: rgba(246, 212, 71, 0.12);
+  --duck-black: #0a0b09;
+
+  --surface-0: #0a0b0a;
+  --surface-1: #111312;
+  --surface-2: #181b19;
+  --surface-3: #202422;
+  --surface-4: #2a2f2c;
+  --bg-input: #111312;
+
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text-primary: #f5f3ea;
+  --text-secondary: #d0cec5;
+  --text-muted: #9c9a8f;
+
+  --md-on-primary: #0a0b09;
+  --shape-xs: 8px;
+  --radius-md: 12px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+  --elevation-1: 0 1px 3px rgba(0, 0, 0, .4);
+  --elevation-2: 0 4px 12px rgba(0, 0, 0, .45);
+  --elevation-4: 0 12px 30px rgba(0, 0, 0, .5);
+  --motion-standard: 220ms cubic-bezier(0.2, 0, 0, 1);
+
+  --font-heading: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-note: 'Kalam', 'Inter', system-ui, sans-serif;
+}
+
+.text-muted {
+  color: var(--text-muted) !important;
+}
+
+html,
+body {
+  background: var(--surface-0);
+  font-family: 'Inter', system-ui, sans-serif;
+  color: var(--text-primary);
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 40px 20px;
+  position: relative;
+  overflow-x: hidden;
+}
+
+main {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+/* ---- Dot-grid background, same language as the guest landing hero ---- */
+.binary-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(rgba(246, 212, 71, .06) 1.5px, transparent 1.5px) 0 0 / 22px 22px,
+    linear-gradient(180deg, var(--surface-1) 0%, var(--surface-0) 100%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 40%, black 0%, transparent 75%);
+  mask-image: radial-gradient(ellipse at 50% 40%, black 0%, transparent 75%);
+}
+
+.binary-row {
+  position: absolute;
+  left: 0;
+  white-space: nowrap;
+  font-family: 'Courier New', ui-monospace, monospace;
+  font-size: 18px;
+  color: var(--duck-yellow);
+  opacity: 0.035;
+  letter-spacing: 2px;
+  animation-name: scroll-x;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes scroll-x {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes dl-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dl-pop {
+  from {
+    opacity: 0;
+    transform: scale(.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---- Logo above the card, matching the landing hero's glow treatment ---- */
+.login-logo {
+  display: block;
+  height: 72px;
+  width: auto;
+  margin: 0 auto 20px;
+  filter: drop-shadow(0 8px 24px rgba(246, 212, 71, .25));
+  animation: dl-pop .5s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+
+/* ---- Card: same elevated tonal surface as the rest of the app ---- */
+.form-signin {
+  width: 100%;
+  max-width: 420px;
+  padding: 40px 36px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--elevation-4);
+  color: var(--text-primary);
+  position: relative;
+  z-index: 2;
+  animation: dl-fade-up .4s ease both .1s;
+}
+
+#loginform {
+  text-align: center;
+}
+
+.form-signin h1 {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.8rem;
+  letter-spacing: -.01em;
+  color: var(--text-primary);
+  text-shadow: 0 0 22px rgba(246, 212, 71, 0.22);
+  margin-bottom: .25rem;
+}
+
+/* Fixed single-line tagline: never wraps, never affects card width */
+#sarcastic-tagline {
+  font-family: var(--font-note);
+  font-style: italic;
+  height: 1.4em;
+  line-height: 1.4em;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  color: var(--text-muted);
+  opacity: .75;
+  margin-bottom: 1.25rem;
+}
+
+/* Dedicated sign-in button — matches .dl-hero-btn look without touching .btn-primary */
+.dl-signin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  background: var(--duck-yellow);
+  border: none;
+  border-radius: var(--radius-pill);
+  color: var(--md-on-primary);
+  font-weight: 700;
+  font-size: 1.02rem;
+  min-height: 46px;
+  padding: 0.6rem 1.5rem;
+  box-shadow: 0 4px 20px rgba(246, 212, 71, .2);
+  transition: transform var(--motion-standard), box-shadow var(--motion-standard), background var(--motion-standard);
+}
+
+.dl-signin-btn:hover {
+  background: var(--duck-yellow-bright);
+  color: var(--md-on-primary);
+  box-shadow: 0 6px 24px rgba(246, 212, 71, .35);
+  transform: translateY(-2px);
+}
+
+.dl-signin-btn:active,
+.dl-signin-btn:focus {
+  background: var(--duck-yellow-dark);
+  color: var(--md-on-primary);
+  box-shadow: 0 4px 20px rgba(246, 212, 71, .2);
+  transform: translateY(0);
+}
+
+/* Preconfigured / IP-based alt login buttons */
+.dl-altlogin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--text-primary);
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0.6rem 1.5rem;
+  transition: all var(--motion-standard);
+}
+
+.dl-altlogin-btn:hover {
+  background: var(--duck-yellow-dim);
+  border-color: var(--duck-yellow-dark);
+  color: var(--text-primary);
+}
+
+.form-signin .form-floating:focus-within {
+  z-index: 2;
+}
+
+.form-signin input[type="text"],
+.form-signin input[type="password"] {
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  border-radius: var(--shape-xs);
+  min-height: 48px;
+}
+
+.form-signin input[type="text"]::placeholder,
+.form-signin input[type="password"]::placeholder {
+  color: var(--text-muted);
+}
+
+.form-signin .form-floating>label {
+  color: var(--text-muted);
+}
+
+.form-signin input[type="text"] {
+  margin-bottom: 12px;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.form-signin input[type="password"] {
+  margin-bottom: 12px;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.form-signin input[type="text"]:focus,
+.form-signin input[type="password"]:focus {
+  border-color: var(--duck-yellow-dark);
+  box-shadow: 0 0 0 1px var(--duck-yellow-dark), 0 0 0 3px rgba(246, 212, 71, 0.12);
+  background: var(--bg-input);
+  color: var(--text-primary);
+}
+
+.form-signin button[type="submit"] {
+  margin-top: 20px;
+}
+
+.main-login,
+.additional-logins {
+  display: inline-block;
+  text-align: left;
+  vertical-align: top;
+  min-height: 220px;
+}
+
+.main-login {
+  width: 280px;
+}
+
+.additional-logins {
+  width: 330px;
+}
+
+.additional-logins .btn {
+  margin-bottom: 8px;
+}
+
+.login-content {
+  min-height: 105px;
+  border-bottom: 2px solid rgba(0, 0, 0, 0);
+  color: var(--text-muted);
+}
+
+div.vertical-line {
+  width: 1px;
+  background-color: var(--border-subtle);
+  height: 230px;
+  display: inline-block;
+  margin: 0 12px;
+}
+
+a {
+  text-decoration: none;
+  color: var(--duck-yellow);
+}
+
+a:hover {
+  color: var(--duck-yellow-dark);
+}
+
+.register-link {
+  margin-top: 16px;
+  font-size: 0.85rem;
+}
+
+.register-link a {
+  color: var(--text-muted);
+}
+
+.register-link a:hover {
+  color: var(--text-primary);
+}
+
+@keyframes touch-grass-reminder {
+
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+
+  50% {
+    opacity: 0.8;
+  }
+}
+
+.touch-grass-reminder {
+  animation: touch-grass-reminder 4s ease-in-out infinite !important;
+  font-style: italic;
+  color: var(--text-muted);
+}

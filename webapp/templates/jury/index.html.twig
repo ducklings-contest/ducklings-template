@@ -1,0 +1,98 @@
+{% extends "jury/base.html.twig" %}
+
+{% macro tile(href, icon, label) %}
+<div class="col-6 col-sm-4 col-md-3 col-lg-2">
+    <a href="{{ href }}" class="dj-tile text-center text-decoration-none p-3 rounded">
+        <i class="fas fa-{{ icon }} fa-2x d-block mb-2"></i>
+        {{ label }}
+    </a>
+</div>
+{% endmacro %}
+
+{% block title %}{{ parent() }} - Admin Interface{% endblock %}
+
+{% block extrahead %}
+{{ parent() }}
+{% endblock %}
+
+{% block content %}
+<div class="dl-page-hero">
+    <h1><i class="fas fa-gavel"></i> Jury Interface</h1>
+    <span class="dl-hero-tagline">With great power comes zero liability.</span>
+</div>
+
+<div class="dj-dashboard">
+
+{% if is_granted('ROLE_JURY') %}
+<h5 class="mt-4 mb-3">Before contest</h5>
+<div class="row g-2 mb-3">
+    {{ _self.tile(path('jury_contests'), 'trophy', 'Contests') }}
+    {{ _self.tile(path('jury_executables'), 'file-code', 'Executables') }}
+    {{ _self.tile(path('jury_judgehosts'), 'server', 'Judgehosts') }}
+    {{ _self.tile(path('jury_languages'), 'language', 'Languages') }}
+    {{ _self.tile(path('jury_problems'), 'book-open', 'Problems') }}
+    {{ _self.tile(path('jury_problemset'), 'eye', 'Problemset preview') }}
+    {{ _self.tile(path('jury_users'), 'users', 'Users') }}
+    {{ _self.tile(path('jury_teams'), 'user-friends', 'Teams') }}
+    {{ _self.tile(path('jury_team_categories'), 'layer-group', 'Team Categories') }}
+    {{ _self.tile(path('jury_team_affiliations'), 'university', 'Team Affiliations') }}
+    {{ _self.tile(path('jury_judging_verifier'), 'check-double', 'Judging verifier') }}
+    {{ _self.tile(path('jury_versions'), 'square-binary', 'Compiler versions') }}
+</div>
+{% endif %}
+
+{% if is_granted('ROLE_JURY') or is_granted('ROLE_BALLOON') or is_granted('ROLE_CLARIFICATION_RW') or have_printing %}
+<h5 class="mt-4 mb-3">During contest</h5>
+<div class="row g-2 mb-3">
+    {% if is_granted('ROLE_ADMIN') or is_granted('ROLE_BALLOON') %}
+    {{ _self.tile(path('jury_balloons_legacy'), 'map-marker-alt', 'Balloon Status') }}
+    {% endif %}
+    {% if is_granted('ROLE_CLARIFICATION_RW') %}
+    {{ _self.tile(path('jury_clarifications_legacy'), 'comments', 'Clarifications') }}
+    {% endif %}
+    {% if is_granted('ROLE_JURY') %}
+    {{ _self.tile(path('jury_internal_errors'), 'bolt', 'Internal Errors') }}
+    {% endif %}
+    {% if have_printing %}
+    {{ _self.tile(path('jury_print'), 'file-alt', 'Print') }}
+    {% endif %}
+    {% if is_granted('ROLE_JURY') %}
+    {{ _self.tile(path('jury_rejudgings'), 'sync', 'Rejudgings') }}
+    {{ _self.tile(path('jury_scoreboard'), 'list-ol', 'Scoreboard') }}
+    {{ _self.tile(path('analysis_index'), 'chart-bar', 'Statistics/Analysis') }}
+    {{ _self.tile(path('jury_submissions_legacy'), 'file-code', 'Submissions') }}
+    {% if is_granted('ROLE_ADMIN') %}
+    {{ _self.tile(path('jury_queue_tasks'), 'tasks', 'Queue tasks') }}
+    {% endif %}
+    {% if show_shadow_differences %}
+    {{ _self.tile(path('jury_shadow_differences'), 'not-equal', 'Shadow Differences') }}
+    {{ _self.tile(path('jury_external_contest'), 'laptop-code', 'External Contest') }}
+    {% endif %}
+    {% endif %}
+</div>
+{% endif %}
+
+{% if is_granted('ROLE_ADMIN') %}
+<h5 class="mt-4 mb-3">Administrator</h5>
+<div class="row g-2 mb-3">
+    {{ _self.tile(path('jury_config'), 'cog', 'Configuration') }}
+    {{ _self.tile(path('jury_config_check'), 'clipboard-check', 'Config checker') }}
+    {{ _self.tile(path('jury_import_export'), 'exchange-alt', 'Import / export') }}
+    {{ _self.tile(path('jury_generate_passwords'), 'key', 'Passwords') }}
+    {{ _self.tile(path('jury_refresh_cache'), 'sync-alt', 'Refresh cache') }}
+    {{ _self.tile(path('jury_auditlog'), 'history', 'Audit log') }}
+    {% if adminer_enabled %}
+    {{ _self.tile(path('jury_adminer'), 'database', 'Adminer') }}
+    {% endif %}
+</div>
+{% endif %}
+
+<h5 class="mt-4 mb-3">Documentation</h5>
+<div class="row g-2 mb-3">
+    {{ _self.tile(asset('doc/manual/html/index.html'), 'book', 'Ducklings manual') }}
+    {{ _self.tile(asset('doc/manual/domjudge-team-manual.pdf'), 'file-pdf', 'Team manual') }}
+    {{ _self.tile(path('app.swagger_ui'), 'code', 'API documentation') }}
+    {{ _self.tile(CCS_SPEC_API_URL, 'globe', 'ICPC Contest API') }}
+</div>
+</div>
+{% endblock %}

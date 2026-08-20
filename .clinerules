@@ -1,0 +1,53 @@
+# Ducklings DOMjudge Fork — Style Guide
+
+## Theme
+
+- Dark theme, Material Design 3 inspired
+- Tonal surface/elevation system (not flat colors)
+- Pill-shaped buttons and badges
+- Generous spacing, no emojis
+
+## Branding
+
+- Unified "Ducklings" branding across team + public templates
+- Duck logo + "Ducklings" wordmark in navbar
+- Brand colors: `--duck-yellow` (#f6d447), `--duck-yellow-bright` (#ffe066)
+
+## Templates
+
+- Location: `webapp/templates/` (Twig)
+- Public base template: `webapp/templates/public/base.html.twig`
+- Team base template: `webapp/templates/team/base.html.twig`
+- Public menu: `webapp/templates/public/menu.html.twig`
+- Team menu: `webapp/templates/team/menu.html.twig`
+
+## Styles
+
+- Main stylesheet: `webapp/public/style_ducklings.css`
+- Login page stylesheet: `webapp/public/style_login.css`
+- Jury stylesheet: `webapp/public/style_jury.css`
+- CSS custom properties (tokens) defined in `style_ducklings.css`:
+    - `--bg-page`: #0c0e0d (page background)
+    - `--surface-1`, `--surface-2`, `--surface-3` (elevated surfaces)
+    - `--text-primary`, `--text-muted`, `--text-secondary`
+    - `--duck-yellow`, `--duck-yellow-bright`
+    - `--oof-red`, `--sus-purple`, `--sheesh-orange` (verdict colors)
+    - `--font-heading`: 'Space Grotesk', sans-serif
+    - `--font-body`: 'Inter', sans-serif
+    - `--font-note`: 'Kalam', cursive
+
+## Layout
+
+- App shell uses `.ducklings-app-shell` flex container
+- Sidebar: `.ducklings-sidebar` (250px, sticky, MD3 pill nav)
+- Main content: `.ducklings-main` (flex: 1)
+- Top bar: `.ducklings-topbar` (sticky, with actions and submit button)
+- Mobile: sidebar collapses off-canvas with toggle button
+
+## Guest (Not Logged In) Page
+
+- Template: `webapp/templates/public/scoreboard.html.twig`
+- Guest content is rendered when `app.user is null` (lines 5-25)
+- Shows hero section with logo, welcome message, sign-in and register buttons
+- Login page: `webapp/templates/security/login.html.twig`
+- Registration page: `webapp/templates/security/register.html.twig`

@@ -1,0 +1,304 @@
+{% macro form_table_row(field, attr) %}
+<tr {{ attr | default('') }}>
+    <th>{{ field.vars.label | default(field.vars.name | humanize) }}</th>
+    <td>
+        {{ form_errors(field) }}
+        {{ form_widget(field, {label: false}) }}
+        {{ form_help(field) }}
+    </td>
+</tr>
+{% endmacro %}
+
+{% macro section_header(icon, title) %}
+<tr class="contest-form-section-header">
+    <td colspan="2"><i class="fas fa-{{ icon }} me-2"></i>{{ title }}</td>
+</tr>
+{% endmacro %}
+
+{{ form_start(form) }}
+<div class="row">
+    <div class="col-lg-6">
+
+        {# These are the errors related to removed intervals #}
+        {{ form_errors(form) }}
+
+        <table class="table table-sm mb-0 contest-fields-table">
+            <tbody>
+                {{ _self.section_header('tag', 'Identity') }}
+                {{ _self.form_table_row(form.externalid) }}
+                {{ _self.form_table_row(form.shortname) }}
+                {{ _self.form_table_row(form.name) }}
+
+                {{ _self.section_header('clock', 'Times') }}
+                {{ _self.form_table_row(form.activatetimeString) }}
+                {{ _self.form_table_row(form.starttimeString) }}
+                {{ _self.form_table_row(form.starttimeEnabled) }}
+                {{ _self.form_table_row(form.freezetimeString) }}
+                {{ _self.form_table_row(form.endtimeString) }}
+                {{ _self.form_table_row(form.unfreezetimeString) }}
+                {{ _self.form_table_row(form.deactivatetimeString) }}
+
+                {{ _self.section_header('sliders', 'Scoring') }}
+                {{ _self.form_table_row(form.scoreboardType) }}
+                {{ _self.form_table_row(form.scoreDiffEpsilon) }}
+                <tr data-penalty-time-field>
+                    <th>{{ form.penaltyTime.vars.label }}</th>
+                    <td>
+                        {{ form_errors(form.penaltyTime) }}
+                        {{ form_widget(form.penaltyTime) }}
+                        {{ form_help(form.penaltyTime) }}
+                    </td>
+                </tr>
+                {{ _self.form_table_row(form.allowSubmit) }}
+                {{ _self.form_table_row(form.processBalloons) }}
+                {{ _self.form_table_row(form.runtimeAsScoreTiebreaker) }}
+
+                {{ _self.section_header('medal', 'Medals') }}
+                {{ _self.form_table_row(form.medalsEnabled) }}
+                {{ _self.form_table_row(form.medalCategories, 'data-medals-field') }}
+                {{ _self.form_table_row(form.goldMedals, 'data-medals-field') }}
+                {{ _self.form_table_row(form.silverMedals, 'data-medals-field') }}
+                {{ _self.form_table_row(form.bronzeMedals, 'data-medals-field') }}
+
+                {{ _self.section_header('users', 'Access & Visibility') }}
+                {{ _self.form_table_row(form.public) }}
+                {{ _self.form_table_row(form.openToAllTeams) }}
+                {{ _self.form_table_row(form.teams, 'data-teams-field') }}
+                {{ _self.form_table_row(form.teamCategories, 'data-teams-field') }}
+                {{ _self.form_table_row(form.languages) }}
+                {{ _self.form_table_row(form.enabled) }}
+                {{ _self.form_table_row(form.warningMessage) }}
+
+                {{ _self.section_header('file', 'Files') }}
+                {{ _self.form_table_row(form.bannerFile) }}
+                {% if form.offsetExists('clearBanner') %}
+                    {{ _self.form_table_row(form.clearBanner) }}
+                {% endif %}
+                {{ _self.form_table_row(form.contestProblemsetFile) }}
+                {% if form.offsetExists('clearContestProblemset') %}
+                    {{ _self.form_table_row(form.clearContestProblemset) }}
+                {% endif %}
+
+                {{ _self.section_header('cloud-arrow-down', 'Shadowing') }}
+                {{ _self.form_table_row(form.externalSourceEnabled) }}
+                {{ _self.form_table_row(form.externalSourceUseJudgements, 'data-external-source-field') }}
+                {{ _self.form_table_row(form.externalSourceType, 'data-external-source-field') }}
+                {{ _self.form_table_row(form.externalSourceSource, 'data-external-source-field') }}
+                <tr data-external-source-field data-external-source-ccs-api>
+                    <th>{{ form.externalSourceUsername.vars.label }}</th>
+                    <td>
+                        {{ form_errors(form.externalSourceUsername) }}
+                        {{ form_widget(form.externalSourceUsername) }}
+                        {{ form_help(form.externalSourceUsername) }}
+                    </td>
+                </tr>
+                <tr data-external-source-field data-external-source-ccs-api>
+                    <th>{{ form.externalSourcePassword.vars.label }}</th>
+                    <td>
+                        {{ form_errors(form.externalSourcePassword) }}
+                        <div class="input-group">
+                            {{ form_widget(form.externalSourcePassword) }}
+                            <button class="btn btn-outline-secondary" type="button" data-show-hide-password>
+                                <i class="fa fa-eye"></i>
+                            </button>
+                        </div>
+                        {{ form_help(form.externalSourcePassword) }}
+                    </td>
+                </tr>
+                {{ _self.form_table_row(form.shadowCompareByScore, 'data-external-source-field') }}
+            </tbody>
+        </table>
+    </div>
+    <div class="col-lg-4 d-none d-lg-block">
+        <div class="help-sidebar">
+            <div class="card">
+                <div class="card-header">
+                    <i class="fas fa-info-circle me-1"></i> Specification of contest times
+                </div>
+                <div class="card-body">
+                    <p class="card-text">Each of the contest times can be specified as absolute time or relative
+                    to the start time (except for start time itself). Use up to 6 subsecond
+                    decimals and a timezone from the
+                    <a target="_blank" href="https://en.wikipedia.org/wiki/List_of_tz_database_time_zones">
+                        time zone database</a>.</p>
+                    <table class="table table-sm table-borderless mb-0">
+                        <tr><td class="text-nowrap">Absolute time format:</td><td><kbd>YYYY-MM-DD HH:MM:SS[.uuuuuu] timezone</kbd></td></tr>
+                        <tr><td class="text-nowrap">Relative time format:</td><td><kbd>&plusmn;[HHH]H:MM[:SS[.uuuuuu]]</kbd></td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<table class="table table-sm mb-0 contest-fields-table">
+    <tbody>
+        <tr class="contest-form-section-header">
+            <td><i class="fas fa-puzzle-piece me-2"></i>Problems</td>
+        </tr>
+    </tbody>
+</table>
+<table class="table table-sm w-auto">
+    <thead>
+    <tr>
+        <th>{{ form.problems.vars.prototype.problem.vars.label }}</th>
+        <th>{{ form.problems.vars.prototype.shortname.vars.label }}</th>
+        <th>{{ form.problems.vars.prototype.points.vars.label }}</th>
+        <th>{{ form.problems.vars.prototype.allowSubmit.vars.label }}</th>
+        <th>{{ form.problems.vars.prototype.allowJudge.vars.label }}</th>
+        <th>{{ form.problems.vars.prototype.color.vars.label }}</th>
+        <th class="text-nowrap">{{ form.problems.vars.prototype.lazyEvalResults.vars.label }}</th>
+        <th></th>
+    </tr>
+    </thead>
+    <tbody data-collection-holder data-after-add="afterProblemAdd">
+    {% for problem in form.problems %}
+        <tr>
+            <td>
+                {{ form_errors(problem.problem) }}
+                {{ form_widget(problem.problem) }}
+            </td>
+            <td>
+                {{ form_errors(problem.shortname) }}
+                {{ form_widget(problem.shortname) }}
+            </td>
+            <td>
+                {{ form_errors(problem.points) }}
+                {{ form_widget(problem.points) }}
+            </td>
+            <td>
+                {{ form_errors(problem.allowSubmit) }}
+                {{ form_widget(problem.allowSubmit, {label: false}) }}
+            </td>
+            <td>
+                {{ form_errors(problem.allowJudge) }}
+                {{ form_widget(problem.allowJudge, {label: false}) }}
+            </td>
+            <td>
+                {{ form_errors(problem.color) }}
+                {{ form_widget(problem.color) }}
+            </td>
+            <td>
+                {{ form_errors(problem.lazyEvalResults) }}
+                {{ form_widget(problem.lazyEvalResults) }}
+            </td>
+            <td>
+                <button type="button" data-delete class="btn btn-danger"><i class="fas fa-trash-alt"></i></button>
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot>
+    <tr>
+        <td colspan="7"></td>
+        <td>
+            <button type="button" data-add class="btn btn-success"><i class="fas fa-plus"></i></button>
+        </td>
+    </tr>
+    </tfoot>
+</table>
+
+<script type="text/html" data-prototype>
+    <tr>
+        <td>{{ form_widget(form.problems.vars.prototype.problem) }}</td>
+        <td>{{ form_widget(form.problems.vars.prototype.shortname) }}</td>
+        <td>{{ form_widget(form.problems.vars.prototype.points) }}</td>
+        <td>{{ form_widget(form.problems.vars.prototype.allowSubmit, {label: false}) }}</td>
+        <td>{{ form_widget(form.problems.vars.prototype.allowJudge, {label: false}) }}</td>
+        <td>{{ form_widget(form.problems.vars.prototype.color) }}</td>
+        <td>{{ form_widget(form.problems.vars.prototype.lazyEvalResults) }}</td>
+        <td>
+            <button type="button" data-delete class="btn btn-danger"><i class="fas fa-trash-alt"></i></button>
+        </td>
+    </tr>
+</script>
+
+{{ form_end(form) }}
+
+<script>
+    function afterProblemAdd() {
+        bindColor();
+        // Only initialize toggles in the newly added row (last row in the collection)
+        $('[data-collection-holder] tr:last [data-toggle="toggle"]').bootstrapToggle();
+    }
+
+    $(function () {
+        // Mark all existing toggles as initialized to prevent accidental re-initialization
+        $('[data-toggle="toggle"]').addClass('toggle-initialized');
+
+        function showHideTeams() {
+            if ($('#contest_openToAllTeams').is(':checked')) {
+                $('[data-teams-field]').hide();
+            } else {
+                $('[data-teams-field]').show();
+            }
+        }
+
+        $('#contest_openToAllTeams').on('change', showHideTeams);
+        showHideTeams();
+
+        function showHideMedals() {
+            if ($('#contest_medalsEnabled').is(':checked')) {
+                $('[data-medals-field]').show();
+            } else {
+                $('[data-medals-field]').hide();
+            }
+        }
+
+        $('#contest_medalsEnabled').on('change', showHideMedals);
+        showHideMedals();
+
+        var $externalSourceType = $('#contest_externalSourceType');
+
+        function showHideExternalSourceType() {
+            var ccsApiFields = $('[data-external-source-ccs-api]');
+            if ($('#contest_externalSourceEnabled').is(':checked') &&
+                $externalSourceType.val() === '{{ constant('\\App\\Entity\\ExternalContestSourceType::CCS_API').value }}') {
+                ccsApiFields.show();
+            } else {
+                ccsApiFields.hide();
+            }
+        }
+
+        function showHideExternalSource() {
+            if ($('#contest_externalSourceEnabled').is(':checked')) {
+                $('[data-external-source-field]').show();
+            } else {
+                $('[data-external-source-field]').hide();
+            }
+            showHideExternalSourceType();
+        }
+
+        $('#contest_externalSourceEnabled').on('change', function () {
+            if ($(this).is(':checked')) {
+                $('#contest_externalSourceUseJudgements').bootstrapToggle('on');
+            }
+            showHideExternalSource();
+        });
+        $externalSourceType.on('change', showHideExternalSourceType);
+        showHideExternalSource();
+
+        var $passwordField = $('#contest_externalSourcePassword');
+        $passwordField.attr('type', 'password');
+
+        $('[data-show-hide-password]').on('click', function() {
+            if ($passwordField.attr('type') === 'password') {
+                $passwordField.attr('type', 'text');
+                $('i', $(this)).attr('class', 'fa fa-eye-slash');
+            } else {
+                $passwordField.attr('type', 'password');
+                $('i', $(this)).attr('class', 'fa fa-eye');
+            }
+        });
+
+        function showHidePenaltyTime() {
+            if ($('#contest_scoreboardType').val() === 'pass-fail') {
+                $('[data-penalty-time-field]').show();
+            } else {
+                $('[data-penalty-time-field]').hide();
+            }
+        }
+
+        $('#contest_scoreboardType').on('change', showHidePenaltyTime);
+        showHidePenaltyTime();
+    });
+</script>

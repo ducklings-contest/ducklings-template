@@ -1,0 +1,69 @@
+{% extends "team/base.html.twig" %}
+
+{% import 'macros.html.twig' as macros %}
+
+{% block title %}Contest problems {{ current_team_contest.shortname | default('') }} - {{ parent() }}{% endblock %}
+
+{% block extrahead %}
+    {{ parent() }}
+    {{ macros.mathjax_head() }}
+{% endblock %}
+
+{% block content %}
+    <div class="dl-page-hero">
+        <h1><i class="fas fa-book-open"></i> Problemset</h1>
+        <span class="dl-hero-tagline">These won't solve themselves (unfortunately).</span>
+    </div>
+
+    <div data-problem-search-scope>
+        {% include 'partials/problem_list.html.twig' with {
+            contest: current_team_contest,
+            show_contest_problemset: current_team_contest and current_team_contest.freezeData.started,
+            contest_problemset_path: 'team_contest_problemset',
+            problem_statement_path: 'team_problem_statement',
+            problem_attachment_path: 'team_problem_attachment',
+            problem_sample_zip_path: 'team_problem_sample_zip',
+            show_submit_button: true,
+            team: team
+        } %}
+    </div>
+{% endblock %}
+
+{% block team_scripts %}
+    <script>
+        $(function () {
+            var $wrap = $('[data-problem-search]');
+            var $input = $wrap.find('input');
+            var $clear = $wrap.find('.dl-search-clear');
+            var $scope = $('[data-problem-search-scope]');
+            var $emptyState = $(
+                '<div class="dl-empty-state" data-problem-search-empty>' +
+                '<i class="fas fa-inbox"></i>' +
+                '<span>No problems match that search.</span>' +
+                '</div>'
+            ).hide().appendTo($scope);
+
+            function applyFilter() {
+                var q = $.trim($input.val()).toLowerCase();
+                $wrap.toggleClass('has-value', q.length > 0);
+
+                var $cards = $scope.find('.problem-list > .col > .card');
+                var shown = 0;
+                $cards.each(function () {
+                    var match = !q || this.textContent.toLowerCase().indexOf(q) !== -1;
+                    $(this).toggleClass('dl-filtered-out', !match);
+                    if (match) {
+                        shown++;
+                    }
+                });
+
+                $emptyState.toggle($cards.length > 0 && shown === 0);
+            }
+
+            $input.on('input', applyFilter);
+            $clear.on('click', function () {
+                $input.val('').trigger('input').trigger('focus');
+            });
+        });
+    </script>
+{% endblock %}

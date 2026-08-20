@@ -1,0 +1,22 @@
+{% extends "jury/base.html.twig" %}
+{% import "jury/jury_macros.twig" as macros %}
+
+{% block title %}Edit user {{ user.externalid }} - {{ parent() }}{% endblock %}
+
+{% block extrahead %}
+    {{ parent() }}
+    {{ macros.table_extrahead() }}
+    {{ macros.toggle_extrahead() }}
+{% endblock %}
+
+{% block content %}
+
+    <div class="contest-form">
+        <div class="page-header-bar">
+            <h1>Edit user {{ user.name }} ({{ user.username }})</h1>
+        </div>
+
+        {% include 'jury/partials/user_form.html.twig' %}
+    </div>
+
+{% endblock %}

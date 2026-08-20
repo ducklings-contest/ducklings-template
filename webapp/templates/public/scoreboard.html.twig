@@ -1,0 +1,104 @@
+{% extends "public/base.html.twig" %}
+
+{% block title %}Leaderboard {{ contest.shortname | default('') }} - {{ parent() }}{% endblock %}
+{% block content %}
+    {% if app.user is null %}
+        <div class="dl-guest-hero dl-guest-hero-full text-center position-relative overflow-hidden">
+            <div class="dl-guest-hero-dots"></div>
+            <div class="position-relative z-3">
+                <img src="{{ asset('images/ducklings-logo.png') }}" class="dl-hero-logo mb-4" alt="Ducklings">
+                <h1 class="display-5 fw-bold mb-3 dl-hero-title">Welcome to <span class="dl-text-glow">Ducklings</span></h1>
+                <p class="lead text-muted mx-auto mb-2 dl-hero-tagline" style="max-width: 600px;">
+                    Good luck, and may the ducks be with you
+                </p>
+                <br/>
+                <div class="d-flex justify-content-center gap-3 flex-wrap">
+    <a href="{{ path('login') }}" class="dl-hero-btn">
+        <i class="fas fa-sign-in-alt"></i>Sign In
+    </a>
+    {% if allow_registration %}
+        <a href="{{ path('register') }}" class="dl-hero-btn-outline">
+            <i class="fas fa-user-plus"></i>Register
+        </a>
+    {% endif %}
+</div>
+            </div>
+        </div>
+    {% else %}
+        {% if contest is defined %}
+            {% set contestId = contest.externalid %}
+            {% if contestId %}
+                {% set bannerImage = contestId | assetPath('contest') %}
+            {% endif %}
+        {% endif %}
+        {% if bannerImage is not defined or not bannerImage %}
+            {% set bannerImage = globalBannerAssetPath() %}
+        {% endif %}
+        {% if bannerImage %}
+            <img class="banner mt-2" src="{{ asset(bannerImage) }}" alt="Banner">
+        {% else %}
+            <div class="dl-page-header text-center">
+                <h1><i class="fas fa-trophy"></i> Leaderboard{% if contest is defined and contest.shortname %} — {{ contest.shortname }}{% endif %}</h1>
+            </div>
+        {% endif %}
+
+        <div data-ajax-refresh-target data-ajax-refresh-after="initializeScoreboard" class="mt-3">
+            {% include 'partials/scoreboard.html.twig' with {jury: false, public: true, submissions_route: 'public_submissions', submissions_data_route: 'public_submissions_data_cell'} %}
+        </div>
+
+        <div data-submissions-modal>
+            {% include 'public/team_submissions_modal.html.twig' %}
+        </div>
+        {% include 'public/partials/submission_list_template.html.twig' %}
+    {% endif %}
+{% endblock %}
+
+{% block extrafooter %}
+    <script>
+        initFavouriteTeams();
+        initScoreboardSubmissions();
+
+        {% if static and refresh is defined %}
+        function disableRefreshOnModal() {
+            $('.modal')
+                .on('show.bs.modal', function () {
+                    disableRefresh({{ refresh.ajax | default(0) }});
+                })
+                .on('hidden.bs.modal', function () {
+                    enableRefresh('{{ refresh.url | raw }}', {{ refresh.after }}, {{ refresh.ajax | default(0) }});
+                });
+        }
+        {% endif %}
+
+        var scoreboardUrl = '{{ refresh.url ?? null }}';
+
+        $(function () {
+            // Pin the header after page load
+            pinScoreheader();
+            {% if static and refresh is defined %}
+            disableRefreshOnModal();
+            {% endif %}
+
+            window.initializeScoreboard = function () {
+                var $newProgress = $('[data-ajax-refresh-target] > .d-none > [data-progress-bar]');
+                if ($newProgress.length) {
+                    var $oldProgress = $('body > [data-progress-bar]');
+                    $oldProgress.html($newProgress.children());
+                    $newProgress.parent().remove();
+                }
+
+                initFavouriteTeams();
+                pinScoreheader();
+                {% if static and refresh is defined %}
+                disableRefreshOnModal();
+                {% endif %}
+                resizeMobileTeamNamesAndProblemBadges();
+                initScoreboardSubmissions();
+            };
+
+            {% if static and refresh is defined %}
+            disableRefreshOnModal();
+            {% endif %}
+        });
+    </script>
+{% endblock %}

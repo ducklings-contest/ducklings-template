@@ -1,0 +1,21 @@
+{% extends "jury/base.html.twig" %}
+{% import "jury/jury_macros.twig" as macros %}
+
+{% block title %}Add category - {{ parent() }}{% endblock %}
+
+{% block extrahead %}
+    {{ parent() }}
+    {{ macros.coloris_extrahead() }}
+    {{ macros.select2_extrahead() }}
+    {{ macros.toggle_extrahead() }}
+{% endblock %}
+
+{% block content %}
+
+    <div class="contest-form">
+        <h1>Add category</h1>
+
+        {% include 'jury/partials/team_category_form.html.twig' %}
+    </div>
+
+{% endblock %}

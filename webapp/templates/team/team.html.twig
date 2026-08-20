@@ -1,0 +1,13 @@
+{% extends "team/base.html.twig" %}
+
+{% block title %}
+    {% if team is not empty %}{{ team.effectiveName }} - {% endif %}{{ parent() }}
+{% endblock %}
+
+{% block content %}
+    <div class="dl-page-header">
+        {% if team is not empty %}<h1>{{ team.effectiveName }}</h1>{% endif %}
+    </div>
+
+    {% include 'partials/team.html.twig' %}
+{% endblock %}

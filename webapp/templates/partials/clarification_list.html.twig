@@ -1,0 +1,74 @@
+{% set current_route = app.request.attributes.get('_route') %}
+{% set includeSubject = true %}
+{% if subject is defined and not subject %}
+    {% set includeSubject = false %}
+{% endif %}
+
+<div class="table-wrapper">
+    <table class="data-table table table-hover table-sm" style="width:100%;">
+        <thead class="thead-light">
+        <tr>
+            <th scope="col">time</th>
+            {% if includeSubject %}
+                <th scope="col">subject</th>
+            {% endif %}
+            {% if current_route starts with 'team_' %}
+                <th scope="col">to</th>
+            {% endif %}
+            <th scope="col">text</th>
+        </tr>
+        </thead>
+        <tbody>
+        {%- for clarification in clarifications %}
+            {%- set link = path( current_route starts with 'team_' ? 'team_clarification' : 'public_clarification', {clarId: clarification.externalid}) %}
+
+            <tr class="{% if team is defined and team.unreadClarifications.contains(clarification) %}unseen{% endif %}">
+                <td>
+                    <a data-ajax-modal data-ajax-modal-after="markSeen" href="{{ link }}">
+                        {{ clarification.submittime | printtime(null, clarification.contest) }}
+                    </a>
+                </td>
+
+                {% if includeSubject %}
+                    <td>
+                        <a data-ajax-modal data-ajax-modal-after="markSeen" href="{{ link }}">
+                            {%- if clarification.problem -%}
+                                {{ clarification.contestProblem | problemBadge -}}
+                            {%- elseif clarification.category -%}
+                                {{- categories[clarification.category]|default('general') -}}
+                            {%- else -%}
+                                general
+                            {%- endif -%}
+                        </a>
+                    </td>
+                {% endif %}
+
+                {% if current_route starts with 'team_' %}
+                    <td>
+                        {%- if clarification.sender is null and clarification.recipient is not null %}
+                            you
+                        {%- else %}
+                            all
+                        {%- endif -%}
+                    </td>
+                {% endif %}
+
+                <td class="clarification-text">
+                    <a data-ajax-modal data-ajax-modal-after="markSeen" href="{{ link }}">
+                        <i>{{ clarification.summary
+                            | domjudgeMarkdownToHtml
+                            | replace({'<p>': '', '</p>': ''})
+                            | sanitize_html('app.clarification_sanitizer')
+                            | raw
+                            }}</i>
+                    </a>
+                </td>
+            </tr>
+        {%- endfor %}
+
+        </tbody>
+    </table>
+</div>
+<script>
+    MathJax.typeset([document.getElementsByClassName('clarification-text')]);
+</script>
